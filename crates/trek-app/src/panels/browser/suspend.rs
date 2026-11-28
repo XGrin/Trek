@@ -138,7 +138,11 @@ pub fn probe_answer(raw: &str) -> Option<Option<Hold>> {
 /// The size a page's picture is kept at: `(w, h)` pixels taken at `scale` pixels a point, made
 /// one pixel a point and no wider than [`SNAPSHOT_MAX_WIDTH`], keeping its shape.
 pub fn snapshot_size((w, h): (u32, u32), scale: f32) -> (u32, u32) {
-    let scale = if scale.is_finite() && scale >= 1.0 { scale } else { 1.0 };
+    let scale = if scale.is_finite() && scale >= 1.0 {
+        scale
+    } else {
+        1.0
+    };
     let mut tw = (w as f32 / scale).round().max(1.0) as u32;
     let mut th = (h as f32 / scale).round().max(1.0) as u32;
     if tw > SNAPSHOT_MAX_WIDTH {
@@ -308,11 +312,17 @@ mod tests {
         let drawn = decode_snapshot(&jpeg).expect("decoded");
         let bytes = drawn.as_bytes(0).unwrap();
         assert_eq!(bytes.len(), 200 * 100 * 4);
-        assert!(bytes[2] > 150 && bytes[0] < 90, "BGRA red: {:?}", &bytes[..4]);
+        assert!(
+            bytes[2] > 150 && bytes[0] < 90,
+            "BGRA red: {:?}",
+            &bytes[..4]
+        );
         assert!(encode_snapshot(b"not a picture", 200.0).is_none());
         // A page of no width: the picture is kept as it came.
         assert_eq!(
-            image::load_from_memory(&encode_snapshot(&png, 0.0).unwrap()).unwrap().width(),
+            image::load_from_memory(&encode_snapshot(&png, 0.0).unwrap())
+                .unwrap()
+                .width(),
             400
         );
     }

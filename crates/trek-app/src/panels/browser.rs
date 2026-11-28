@@ -430,18 +430,21 @@ mod native {
         let has = |s: Sel| -> bool { unsafe { msg_send![&*view, respondsToSelector: s] } };
         // SAFETY: WKWebView's getters, each only where this WebKit answers to it (the private
         // `_isPlayingAudio`; the capture states from macOS 12), as above.
-        let audio = has(sel!(_isPlayingAudio)) && unsafe {
-            let playing: bool = msg_send![&*view, _isPlayingAudio];
-            playing
-        };
-        let camera = has(sel!(cameraCaptureState)) && unsafe {
-            let state: isize = msg_send![&*view, cameraCaptureState];
-            state != 0
-        };
-        let microphone = has(sel!(microphoneCaptureState)) && unsafe {
-            let state: isize = msg_send![&*view, microphoneCaptureState];
-            state != 0
-        };
+        let audio = has(sel!(_isPlayingAudio))
+            && unsafe {
+                let playing: bool = msg_send![&*view, _isPlayingAudio];
+                playing
+            };
+        let camera = has(sel!(cameraCaptureState))
+            && unsafe {
+                let state: isize = msg_send![&*view, cameraCaptureState];
+                state != 0
+            };
+        let microphone = has(sel!(microphoneCaptureState))
+            && unsafe {
+                let state: isize = msg_send![&*view, microphoneCaptureState];
+                state != 0
+            };
         audio || camera || microphone
     }
 
@@ -2190,10 +2193,8 @@ impl BrowserPanel {
                 },
             );
         }
-        let show_active = self.visible
-            && !self.menu_open
-            && self.tab_menu.is_none()
-            && self.extensions.is_none();
+        let show_active =
+            self.visible && !self.menu_open && self.tab_menu.is_none() && self.extensions.is_none();
         // The user has seen the page in front: an agent's is kept from now.
         if show_active {
             self.agent_unseen.remove(&self.active);
@@ -5798,9 +5799,7 @@ impl BrowserPanel {
     fn idle_sweeps(cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |this, cx| {
             loop {
-                cx.background_executor()
-                    .timer(suspend::SWEEP_EVERY)
-                    .await;
+                cx.background_executor().timer(suspend::SWEEP_EVERY).await;
                 if this
                     .update(cx, |this, cx| this.sweep(Instant::now(), false, cx))
                     .is_err()
@@ -5888,7 +5887,8 @@ impl BrowserPanel {
         #[cfg(target_os = "macos")]
         let asking = asking || self.passkey_waits(id);
         let popup = t.sheet.is_some()
-            || t.opener.is_some_and(|o| self.tabs.iter().any(|x| x.id == o))
+            || t.opener
+                .is_some_and(|o| self.tabs.iter().any(|x| x.id == o))
             || self.tabs.iter().any(|x| x.opener == Some(id));
         Some(if id == self.active {
             Hold::Front
@@ -5918,13 +5918,13 @@ impl BrowserPanel {
             return;
         };
         let (tx, answer) = async_channel::bounded::<String>(1);
-        let asked = tab
-            .view
-            .read(cx)
-            .raw()
-            .evaluate_script_with_callback(suspend::PROBE_JS, move |raw| {
-                let _ = tx.try_send(raw);
-            });
+        let asked =
+            tab.view
+                .read(cx)
+                .raw()
+                .evaluate_script_with_callback(suspend::PROBE_JS, move |raw| {
+                    let _ = tx.try_send(raw);
+                });
         if asked.is_err() {
             return;
         }
@@ -5938,7 +5938,10 @@ impl BrowserPanel {
                 .and_then(|raw| suspend::probe_answer(&raw));
             // Free to go: its picture first, while the page is still there.
             let picture = match said {
-                Some(None) => this.update(cx, |this, cx| this.picture(id, cx)).ok().flatten(),
+                Some(None) => this
+                    .update(cx, |this, cx| this.picture(id, cx))
+                    .ok()
+                    .flatten(),
                 _ => None,
             };
             let picture = match picture {
@@ -5970,11 +5973,7 @@ impl BrowserPanel {
 
     /// A picture of tab `id`'s page as it is now (macOS; elsewhere none is kept: Windows keeps
     /// the page itself, and WebKitGTK's isn't wired up).
-    fn picture(
-        &self,
-        id: u64,
-        cx: &App,
-    ) -> Option<async_channel::Receiver<Option<Vec<u8>>>> {
+    fn picture(&self, id: u64, cx: &App) -> Option<async_channel::Receiver<Option<Vec<u8>>>> {
         #[cfg(target_os = "macos")]
         {
             let tab = self.tabs.iter().find(|t| t.id == id)?;

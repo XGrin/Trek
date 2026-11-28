@@ -1322,9 +1322,10 @@ async fn browser(
     let panel = panel
         .ok_or_else(|| anyhow::anyhow!("browser: the Browser tool isn't open (tools browser)"))?;
     match cmd {
-        "new-tab" | "tab-at" | "only" | "sweep" | "pressure" | "keep-awake" | "tab-menu" => main.update(cx, |_, window, cx| {
-            panel.update(cx, |p, cx| p.shots_in_window(cmd, rest, window, cx))
-        })?,
+        "new-tab" | "tab-at" | "only" | "sweep" | "pressure" | "keep-awake" | "tab-menu" => main
+            .update(cx, |_, window, cx| {
+                panel.update(cx, |p, cx| p.shots_in_window(cmd, rest, window, cx))
+            })?,
         // `browser reopen`: close the Browser tool and open it again, as a relaunch brings it
         // back: its tabs kept on the way out (`browser_tabs`), put back by the new one.
         "reopen" => {
@@ -1481,9 +1482,9 @@ async fn browser(
                     // Windows keeps a suspended tab's view, its page asleep (`asleep`).
                     ("suspended", n) => {
                         let count = |key: &str, flag: &str| {
-                            state[key].as_array().map_or(0, |tabs| {
-                                tabs.iter().filter(|t| t[flag] == true).count()
-                            })
+                            state[key]
+                                .as_array()
+                                .map_or(0, |tabs| tabs.iter().filter(|t| t[flag] == true).count())
                         };
                         let have = count("waiting", "suspended") + count("all_tabs", "asleep");
                         anyhow::ensure!(
@@ -1494,9 +1495,10 @@ async fn browser(
                         )
                     }
                     ("pictures", n) => anyhow::ensure!(
-                        state["waiting"].as_array().map(|w| {
-                            w.iter().filter(|t| t["snapshot"].is_u64()).count()
-                        }) == n.parse().ok(),
+                        state["waiting"]
+                            .as_array()
+                            .map(|w| { w.iter().filter(|t| t["snapshot"].is_u64()).count() })
+                            == n.parse().ok(),
                         "browser expect: not {n} suspended tabs with a picture ({})",
                         state["waiting"]
                     ),

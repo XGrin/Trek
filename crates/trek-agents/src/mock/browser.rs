@@ -456,7 +456,12 @@ impl Session {
                 .lines()
                 .filter(|l| l.trim_start().starts_with("- tab "))
                 .nth(n)
-                .and_then(|l| l.trim_start().trim_start_matches("- tab ").split([' ', ':']).next())
+                .and_then(|l| {
+                    l.trim_start()
+                        .trim_start_matches("- tab ")
+                        .split([' ', ':'])
+                        .next()
+                })
                 .and_then(|id| id.parse::<u64>().ok());
             let switched = match id {
                 Some(id) => {
