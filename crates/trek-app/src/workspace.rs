@@ -6291,12 +6291,13 @@ impl Workspace {
     }
 
     /// Start an existing thread's session ahead of its next message (direct providers have no
-    /// process to start), one ended for being idle included. One already running isn't idle
-    /// while its next message is being typed (`reap_idle_sessions`).
+    /// process to start; the mock plays an agent that has), one ended for being idle included.
+    /// One already running isn't idle while its next message is being typed
+    /// (`reap_idle_sessions`).
     fn warm_thread(&mut self, id: &str, cx: &mut Context<Self>) {
         let direct = self
             .thread(id)
-            .is_some_and(|t| matches!(t.agent, AgentId::Direct(_)));
+            .is_some_and(|t| matches!(&t.agent, AgentId::Direct(p) if !catalog::is_mock(p)));
         if direct {
             return;
         }

@@ -581,8 +581,8 @@ fn idle_sessions_end_after_ninety_seconds_and_resume_on_the_next_message() {
 fn nothing_that_waits_on_a_session_lets_it_go() {
     run(async |cx| {
         let trek = open(cx);
-        // A dev server left running in the background, for a few seconds of real time.
-        let server = trek.send(cx, "mock:server 4s");
+        // A dev server left running in the background, until it's stopped.
+        let server = trek.send(cx, "mock:server");
         let sid = server.clone();
         trek.wait(cx, "the server in the background", |ws| {
             ws.live
@@ -605,8 +605,10 @@ fn nothing_that_waits_on_a_session_lets_it_go() {
         ));
 
         // Once that's over, each goes after its own quiet spell.
+        let task = trek.read(cx, |ws, _| ws.live[&server].background[0].task.id.clone());
+        trek.update(cx, |ws, cx| ws.stop_background(&server, &task, cx));
         let sid = server.clone();
-        trek.wait(cx, "the server to finish", |ws| {
+        trek.wait(cx, "the server to stop", |ws| {
             ws.live.get(&sid).is_some_and(|l| l.background.is_empty())
         })
         .await;
