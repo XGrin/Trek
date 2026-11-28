@@ -1158,22 +1158,25 @@ pub fn start_on(
     let log = SessionLog::default();
     let reopens = Reopens::new(Reopens::of(&config.agent));
     supervise(
-        SESSION_LOG.scope(log.clone(), SESSION_REOPENS.scope(reopens.clone(), async move {
-            on_account(account.as_ref(), async move {
-                match &config.agent {
-                    AgentId::ClaudeCode => claude::run(config, cmd_rx, events).await,
-                    AgentId::Codex => codex::run(config, cmd_rx, events).await,
-                    AgentId::Direct(p) if trek_core::catalog::is_mock(p) => {
-                        mock::run(config, cmd_rx, events).await
+        SESSION_LOG.scope(
+            log.clone(),
+            SESSION_REOPENS.scope(reopens.clone(), async move {
+                on_account(account.as_ref(), async move {
+                    match &config.agent {
+                        AgentId::ClaudeCode => claude::run(config, cmd_rx, events).await,
+                        AgentId::Codex => codex::run(config, cmd_rx, events).await,
+                        AgentId::Direct(p) if trek_core::catalog::is_mock(p) => {
+                            mock::run(config, cmd_rx, events).await
+                        }
+                        AgentId::Direct(_) => direct::run(config, cmd_rx, events).await,
+                        AgentId::Acp(_) | AgentId::OpenCode | AgentId::Droid => {
+                            acp::run(config, cmd_rx, events).await
+                        }
                     }
-                    AgentId::Direct(_) => direct::run(config, cmd_rx, events).await,
-                    AgentId::Acp(_) | AgentId::OpenCode | AgentId::Droid => {
-                        acp::run(config, cmd_rx, events).await
-                    }
-                }
-            })
-            .await
-        })),
+                })
+                .await
+            }),
+        ),
         ev_tx,
     );
     SessionHandle {

@@ -10129,14 +10129,18 @@ impl Workspace {
                 continue;
             };
             if let Some(tx) = live.commands.take() {
-                tracing::info!("idle session of thread {id} ended; it opens again on the next message");
+                tracing::info!(
+                    "idle session of thread {id} ended; it opens again on the next message"
+                );
                 live.reaped = true;
                 let _ = tx.try_send(Command::Shutdown);
             }
         }
-        if self.warm.as_ref().is_some_and(|(_, _, at)| {
-            now.saturating_duration_since(*at) >= IDLE_SESSION
-        }) {
+        if self
+            .warm
+            .as_ref()
+            .is_some_and(|(_, _, at)| now.saturating_duration_since(*at) >= IDLE_SESSION)
+        {
             self.warm = None;
             if let (Some(key), Some(ipc)) = (self.warm_ipc.take(), &self.ipc) {
                 ipc.close_session(&key);

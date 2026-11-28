@@ -583,7 +583,10 @@ fn a_parent_keeps_its_session_while_its_sub_agent_works() {
             "kept while its sub-agent works"
         );
         assert_eq!(
-            trek.read(cx, |ws, _| trek_app::idle_sessions::keep(&ws.quiet(&id), later)),
+            trek.read(cx, |ws, _| trek_app::idle_sessions::keep(
+                &ws.quiet(&id),
+                later
+            )),
             Some(trek_app::idle_sessions::Keep::Delegated)
         );
         assert!(trek.read(cx, |ws, _| ws.waiting(&id)));

@@ -572,8 +572,15 @@ fn idle_sessions_end_after_ninety_seconds_and_resume_on_the_next_message() {
             2,
             "{items:?}"
         );
-        assert_eq!(native(&trek, cx, &idle), Some(first), "the same agent session");
-        assert!(!items.iter().any(|i| matches!(i, Item::Error { .. })), "{items:?}");
+        assert_eq!(
+            native(&trek, cx, &idle),
+            Some(first),
+            "the same agent session"
+        );
+        assert!(
+            !items.iter().any(|i| matches!(i, Item::Error { .. })),
+            "{items:?}"
+        );
     });
 }
 
@@ -679,11 +686,17 @@ fn the_first_messages_after_an_idle_stop_go_whole_and_in_order() {
         // The agent got them whole and in that order.
         let recall = trek.answers(cx, &id);
         let at = |w: &str| recall.rfind(w).unwrap_or_else(|| panic!("{w}: {recall}"));
-        assert!(at("alpha") < at("bravo") && at("bravo") < at("charlie"), "{recall}");
+        assert!(
+            at("alpha") < at("bravo") && at("bravo") < at("charlie"),
+            "{recall}"
+        );
         // What the session said as it started again is in the transcript once.
         assert_eq!(notices(&trek, cx, &id, note), 1, "{items:?}");
         assert_eq!(native(&trek, cx, &id), Some(first));
-        assert!(!items.iter().any(|i| matches!(i, Item::Error { .. })), "{items:?}");
+        assert!(
+            !items.iter().any(|i| matches!(i, Item::Error { .. })),
+            "{items:?}"
+        );
     });
 }
 
@@ -712,7 +725,10 @@ fn typing_keeps_a_session_and_starts_one_that_went() {
                 .any(|i| matches!(i, Item::User { text, .. } if text == "and again")),
             "{items:?}"
         );
-        assert!(!items.iter().any(|i| matches!(i, Item::Error { .. })), "{items:?}");
+        assert!(
+            !items.iter().any(|i| matches!(i, Item::Error { .. })),
+            "{items:?}"
+        );
     });
 }
 
