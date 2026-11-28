@@ -4,6 +4,7 @@
 //! replaces; editing it or double-clicking keeps it. A tab with unsaved edits shows a dot where
 //! its × goes, and closing it asks first (Save, Don't Save, Cancel).
 
+use crate::ui::Tip as _;
 use super::IdeWorkbench;
 use super::diff_view::{DiffSource, DiffView};
 use super::preview::{Kind, NotText, PreviewEvent, PreviewView};
@@ -695,12 +696,7 @@ impl IdeWorkbench {
                                 .test_support()
                                 .text_size(px(text::META))
                                 .text_color(ember)
-                                .tooltip(|window, cx| {
-                                    gpui_kit::component::tooltip::Tooltip::new(
-                                        "Changed by an agent: keep or undo it in the AI side bar",
-                                    )
-                                    .build(window, cx)
-                                })
+                                .tip("Changed by an agent: keep or undo it in the AI side bar",)
                                 .child("✦"),
                         )
                     })
@@ -746,13 +742,7 @@ impl IdeWorkbench {
                                             .text_color(theme.muted_foreground),
                                     ),
                             )
-                            .tooltip(|window, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new(format!(
-                                    "Close ({})",
-                                    keys::hint(Id::CloseTab)
-                                ))
-                                .build(window, cx)
-                            })
+                            .tip(format!( "Close ({})", keys::hint(Id::CloseTab) ))
                             // The × closes only: the tab under it isn't brought forward first.
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .on_click(cx.listener(move |this, _, window, cx| {

@@ -1,5 +1,6 @@
 //! Diagrams of structure rather than values: timelines, flows and layer stacks.
 
+use crate::ui::Tip as _;
 use super::charts::{dot, hline, vline};
 use super::layout::{Scale, flow_layout, pack};
 use super::{Frame, format_tick, inset, tone, with_unit};
@@ -289,10 +290,7 @@ pub(super) fn timeline(
                         .gap(px(5.))
                         .opacity(grown)
                         .on_hover(frame.on_hover(ix))
-                        .tooltip(move |window, cx| {
-                            gpui_kit::component::tooltip::Tooltip::new(tip.clone())
-                                .build(window, cx)
-                        })
+                        .tip(tip.clone())
                         .child(diamond)
                         .when(laned, |el| {
                             el.child(
@@ -317,10 +315,7 @@ pub(super) fn timeline(
                         .min_w(px(4.))
                         .px(px(1.))
                         .on_hover(frame.on_hover(ix))
-                        .tooltip(move |window, cx| {
-                            gpui_kit::component::tooltip::Tooltip::new(tip.clone())
-                                .build(window, cx)
-                        })
+                        .tip(tip.clone())
                         .child(
                             div()
                                 .size_full()

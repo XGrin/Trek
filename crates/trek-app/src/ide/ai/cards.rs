@@ -3,6 +3,7 @@
 //! The logic is the harness's (`Workspace::respond`, `answer`, `approve_plan`, the turn's
 //! changes); the markup is the side bar's own.
 
+use crate::ui::Tip as _;
 use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text};
@@ -475,9 +476,7 @@ pub fn changes(
                         el.text_color(theme.foreground.opacity(0.75))
                     })
                     .hover(|s| s.underline())
-                    .tooltip(move |window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-                    })
+                    .tip(tip.clone())
                     .child(name)
                     .when(!deleted, |el| {
                         el.on_click(move |_, _, cx| {

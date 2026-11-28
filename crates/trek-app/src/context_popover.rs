@@ -6,6 +6,7 @@
 //! the skill prompts and MCP servers a session is given) and says which rows are estimates. A
 //! row Trek has nothing to go on for is left out rather than made up.
 
+use crate::ui::Tip as _;
 use crate::composer::Composer;
 use crate::fluent::{self, PillExt as _};
 use crate::palette;
@@ -1188,9 +1189,7 @@ impl Card {
                 }
             })
             .when_some(why, |el, why| {
-                el.tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(why.clone()).build(window, cx)
-                })
+                el.tip(why.clone())
             })
             .child(label);
         h_flex()

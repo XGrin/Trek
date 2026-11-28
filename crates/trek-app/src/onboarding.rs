@@ -17,6 +17,7 @@ mod steps;
 
 pub(crate) use steps::node_setup_card;
 
+use crate::ui::Tip as _;
 use crate::permissions::{self, Permission, Status};
 use crate::scale::text;
 use crate::workspace::{Route, Workspace};
@@ -799,10 +800,7 @@ impl Onboarding {
                             .py(px(6.))
                             .cursor_pointer()
                             .child(div().h(px(3.)).rounded_full().bg(color))
-                            .tooltip(move |window, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new(s.label())
-                                    .build(window, cx)
-                            })
+                            .tip(s.label())
                             .on_click(cx.listener(move |this, _, _, cx| this.go(s, cx)))
                     })),
             )

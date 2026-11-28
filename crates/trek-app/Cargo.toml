@@ -218,6 +218,9 @@ ctor = "1"
 # Integration tests link the library with its test-only surface (test_support, the views' test
 # hooks) on: this dev-dependency on the crate itself is what enables the feature.
 trek-app = { path = ".", features = ["test-support"] }
+# tests/accessibility.rs reads the window's accessibility tree as the platforms' adapters do
+# (the version they use, already in the lockfile through GPUI).
+accesskit_consumer = "=0.38.0"
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 gpui_macos = { package = "gpui-pre-macos", version = "=0.3.7" }

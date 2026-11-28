@@ -6,6 +6,7 @@
 //! editor's own, never listed in Agents mode (`Thread::editor_chat`). The side chat beside the
 //! harness is drawn by it too, on `Scope::Side`.
 
+use crate::ui::Tip as _;
 use super::context::ContextChip;
 use super::input::AiInput;
 use super::transcript::AiTranscript;
@@ -346,10 +347,7 @@ impl AiPane {
                                             .update(cx, |ws, cx| ws.close_chat_in(&scope, ix, cx));
                                     })),
                             )
-                            .tooltip(move |window, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new(tip.clone())
-                                    .build(window, cx)
-                            })
+                            .tip(tip.clone())
                             // A double click renames the chat.
                             .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
                                 let scope = this.scope.clone();

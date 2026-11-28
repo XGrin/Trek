@@ -4,6 +4,7 @@
 //! merge into the base, remove the worktree. It also shows what one turn of a thread changed
 //! (`show_turn`, from the card under the turn's answer): between the checkpoints around it.
 
+use crate::ui::Tip as _;
 use crate::diff_review::{self, Arrive, Card, DiffReview, Draft, Nav, ReviewHost};
 use crate::fluent;
 use crate::palette;
@@ -1592,10 +1593,7 @@ impl GitPanel {
                         .text_size(to_rems(text::META))
                         .text_color(muted)
                         .child(format!("{base} ↑{n}"))
-                        .tooltip(move |window, cx| {
-                            gpui_kit::component::tooltip::Tooltip::new(tip.clone())
-                                .build(window, cx)
-                        }),
+                        .tip(tip.clone()),
                 )
             })
             .child(div().flex_1())

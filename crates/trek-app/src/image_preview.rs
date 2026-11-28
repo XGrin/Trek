@@ -11,6 +11,7 @@
 //! motion.dev's layoutId does it): thumbnails carry a `thumb` that says where they're drawn.
 //! Without one on screen it fades in and out instead.
 
+use crate::ui::Tip as _;
 use crate::fluent::{self, PillExt as _};
 use crate::scale::{radius, text};
 use crate::ui;
@@ -844,9 +845,7 @@ impl ImagePreview {
             .cursor_pointer()
             .hover(|s| s.text_color(theme.foreground).bg(theme.popover))
             .child(Icon::new(icon).size(px(16.)))
-            .tooltip(move |window, cx| {
-                gpui_kit::component::tooltip::Tooltip::new(tip).build(window, cx)
-            })
+            .tip(tip)
             .on_click(cx.listener(move |this, _, _, cx| this.step(by, cx)))
             .into_any_element()
     }

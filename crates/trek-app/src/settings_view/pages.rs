@@ -1,6 +1,7 @@
 //! The hand-built settings pages: General, Appearance, Notifications, Shortcuts, API keys,
 //! Permissions, Updates and About. The rest live in settings_view.rs.
 
+use crate::ui::Tip as _;
 use super::{LOCKED_KEYS_NOTE, SavedKey, SettingsView};
 use crate::palette;
 use crate::scale::{radius, text, to_rems};
@@ -2690,9 +2691,7 @@ impl SettingsView {
                         gpui_kit::transparent_black()
                     })
                     .cursor_pointer()
-                    .tooltip(move |window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(name.clone()).build(window, cx)
-                    })
+                    .tip(name.clone())
                     .when(hue.is_none(), |el| el.mr(px(4.)))
                     .child({
                         let ink = ui::project_ink(ui::project_hue(&project.name, hue), dark);
@@ -3218,9 +3217,7 @@ impl SettingsView {
                 .bg(theme.foreground.opacity(0.06))
                 .font_family(theme.mono_font_family.clone())
                 .text_size(px(text::LABEL))
-                .tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-                })
+                .tip(tip.clone())
                 .child(short);
             let copy = Button::new("verify-cli-copy")
                 .ghost()

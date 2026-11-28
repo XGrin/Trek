@@ -1,5 +1,6 @@
 //! The main window: title bar, sidebar, and the routed content area.
 
+use crate::ui::Tip as _;
 use crate::basecamp::Basecamp;
 use crate::command_palette::CommandPalette;
 use crate::composer::Composer;
@@ -924,16 +925,7 @@ fn mode_switch(mode: crate::workspace::Mode, cx: &App) -> impl IntoElement {
                     })
                     .child(icon.size(px(13.)))
                     .child(label)
-                    .tooltip(move |window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(crate::keys::shared(
-                            if m == Mode::Agents {
-                                "Agents (⌥⌘E)" // keys::shared
-                            } else {
-                                "Editor (⌥⌘E)" // keys::shared
-                            },
-                        ))
-                        .build(window, cx)
-                    })
+                    .tip(crate::keys::shared( if m == Mode::Agents { "Agents (⌥⌘E)" // keys::shared } else { "Editor (⌥⌘E)" // keys::shared }, ))
                     .on_click(move |_, _, cx| {
                         let ws = crate::workspace::workspace_global(cx);
                         ws.update(cx, |ws, cx| ws.set_mode(m, cx));

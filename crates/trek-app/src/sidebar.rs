@@ -12,6 +12,7 @@
 
 pub(crate) mod look;
 
+use crate::ui::Tip as _;
 use crate::fluent::{self, PillExt as _};
 use crate::palette;
 use crate::scale::{radius, text, to_rems};
@@ -504,10 +505,7 @@ impl Sidebar {
                     .child(waiting.to_string()),
             )
         })
-        .tooltip(|window, cx| {
-            gpui_kit::component::tooltip::Tooltip::new(crate::keys::shared("Basecamp (⌘⇧H)"))
-                .build(window, cx)
-        })
+        .tip(crate::keys::shared("Basecamp (⌘⇧H)"))
         .on_click(cx.listener(|this, _, _, cx| {
             this.workspace
                 .update(cx, |ws, cx| ws.navigate(Route::Basecamp, cx))
@@ -522,12 +520,7 @@ impl Sidebar {
             cx,
         )
         .test_support()
-        .tooltip(|window, cx| {
-            gpui_kit::component::tooltip::Tooltip::new(crate::keys::shared(
-                "Things to jot down (⌘⇧J)", // keys::shared
-            ))
-            .build(window, cx)
-        })
+        .tip(crate::keys::shared( "Things to jot down (⌘⇧J)", // keys::shared ))
         .on_click(cx.listener(|this, _, _, cx| {
             this.workspace
                 .update(cx, |ws, cx| ws.navigate(Route::Notes, cx))
@@ -542,12 +535,7 @@ impl Sidebar {
             cx,
         )
         .test_support()
-        .tooltip(|window, cx| {
-            gpui_kit::component::tooltip::Tooltip::new(crate::keys::shared(
-                "Learn anything with a tutor (⌘⇧U)", // keys::shared
-            ))
-            .build(window, cx)
-        })
+        .tip(crate::keys::shared( "Learn anything with a tutor (⌘⇧U)", // keys::shared ))
         .on_click(cx.listener(|this, _, _, cx| {
             this.workspace
                 .update(cx, |ws, cx| ws.navigate(Route::Study, cx))
@@ -1134,9 +1122,7 @@ impl Sidebar {
             .children(fluent::selection_bar(selected, cx))
             .child(title)
             .child(place)
-            .tooltip(move |window, cx| {
-                gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-            })
+            .tip(tip.clone())
             .on_click(cx.listener(move |this, _, _, cx| this.open(id.clone(), None, cx)));
         let row = self.draggable(row, t, cx);
         self.with_menu(row, t, cx).into_any_element()
@@ -1217,9 +1203,7 @@ impl Sidebar {
                 )
             })
             .when_some(tip, |el, tip| {
-                el.tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-                })
+                el.tip(tip.clone())
             })
             .on_click(cx.listener(move |this, _, _, cx| this.open(id.clone(), hit.clone(), cx)));
         let row = self.draggable(row, t, cx);
@@ -1475,9 +1459,7 @@ impl Sidebar {
                 )
             })
             .when_some(tip, |el, tip| {
-                el.tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-                })
+                el.tip(tip.clone())
             })
             .on_click(cx.listener(move |this, _, _, cx| this.open(id.clone(), hit.clone(), cx)));
         let row = self.draggable(row, t, cx);
@@ -3799,10 +3781,7 @@ impl Render for Sidebar {
                             seen,
                             theme.muted_foreground,
                         ))
-                        .tooltip(|window, cx| {
-                            gpui_kit::component::tooltip::Tooltip::new("Phone & Machines settings")
-                                .build(window, cx)
-                        })
+                        .tip("Phone & Machines settings")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.workspace.update(cx, |ws, cx| {
                                 ws.navigate(Route::Settings(SettingsPage::Mobile), cx)

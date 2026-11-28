@@ -297,6 +297,16 @@ impl A11y {
     pub(crate) fn debug_tree_json(&self) -> Option<String> {
         self.debug.to_json()
     }
+
+    /// Trek: see `Window::activate_a11y`.
+    pub(crate) fn activate(&self) {
+        self.active_flag.store(true, Ordering::SeqCst);
+    }
+
+    /// Trek: see `Window::last_a11y_tree`.
+    pub(crate) fn last_tree_update(&self) -> Option<TreeUpdate> {
+        self.debug.last_tree_update()
+    }
 }
 
 /// Builder API for synthetic children. See the docs for
@@ -371,6 +381,10 @@ impl<'a> A11ySubtreeBuilder<'a> {
 pub(crate) struct A11yNodeBuilder {
     ids_stack: SmallVec<[NodeId; 16]>,
     nodes_stack: SmallVec<[accesskit::Node; 16]>,
+    /// Trek: for each node on the stack, whether anything in it so far gives it words to read
+    /// (a label of its own, a run of text, a named child). A node that only has a tooltip takes
+    /// the tooltip for its name when it has none of these (`pop`).
+    named_stack: SmallVec<[bool; 16]>,
     /// This is the exact type required by accesskit, so we can't just make it a
     /// `HashMap<NodeId, Node>` to remove the need for `seen_ids`
     all_nodes: Vec<(NodeId, accesskit::Node)>,
@@ -392,6 +406,7 @@ impl A11yNodeBuilder {
         Self {
             ids_stack: SmallVec::new(),
             nodes_stack: SmallVec::new(),
+            named_stack: SmallVec::new(),
             all_nodes: Vec::new(),
             seen_ids: FxHashSet::default(),
             focus: None,
@@ -412,10 +427,10 @@ impl A11yNodeBuilder {
         debug_assert!(!self.ids_stack.is_empty(), "node pushed before push_root");
 
         if !self.seen_ids.insert(id) {
-            debug_assert!(
-                false,
-                "Duplicate a11y node id: {id:?}. In a release build, this node would be silently discarded from the a11y tree."
-            );
+            // Trek: logged, not a debug panic. Roles are inferred for every clickable element
+            // (`Interactivity::inferred_role`), so a debug build would otherwise stop on the
+            // first two siblings that share an id, which GPUI itself tolerates.
+            log::debug!("a11y: duplicate node id {id:?}; the second node is left out of the tree");
             return false;
         }
 
@@ -434,9 +449,24 @@ impl A11yNodeBuilder {
         if let Some(parent) = self.nodes_stack.last_mut() {
             parent.push_child(id);
         }
+        self.named_stack.push(gives_words(&node));
         self.ids_stack.push(id);
         self.nodes_stack.push(node);
         true
+    }
+
+    /// Trek: an id for a node whose element has none (a run of text): the id of the node it sits
+    /// in and how many children that node has so far. It holds from frame to frame while what's
+    /// around it does.
+    pub(crate) fn anonymous_id(&self) -> NodeId {
+        let mut hasher = std::hash::DefaultHasher::default();
+        "trek-anonymous-a11y-node".hash(&mut hasher);
+        self.ids_stack.last().map(|id| id.0).hash(&mut hasher);
+        self.nodes_stack
+            .last()
+            .map_or(0, |parent| parent.children().len())
+            .hash(&mut hasher);
+        NodeId(hasher.finish())
     }
 
     /// Add a leaf node as a child of the current top-of-stack node, without
@@ -452,6 +482,11 @@ impl A11yNodeBuilder {
         if let Some(parent) = self.nodes_stack.last_mut() {
             parent.push_child(id);
         }
+        if gives_words(&node) {
+            if let Some(named) = self.named_stack.last_mut() {
+                *named = true;
+            }
+        }
         self.all_nodes.push((id, node));
         true
     }
@@ -465,7 +500,23 @@ impl A11yNodeBuilder {
     pub(crate) fn pop(&mut self) {
         debug_assert!(self.ids_stack.len() > 1, "pop would remove the root node");
 
-        if let (Some(id), Some(node)) = (self.ids_stack.pop(), self.nodes_stack.pop()) {
+        if let (Some(id), Some(mut node)) = (self.ids_stack.pop(), self.nodes_stack.pop()) {
+            let mut named = self.named_stack.pop().unwrap_or(false);
+            // Trek: a control whose only words are in its tooltip (an icon button) is named by
+            // it; one that has words of its own keeps the tooltip as its help.
+            if let Some(tooltip) = node.tooltip().map(str::to_owned) {
+                if !named && node.label().is_none() {
+                    node.set_label(tooltip);
+                    named = true;
+                } else if node.description().is_none() && node.label() != Some(tooltip.as_str()) {
+                    node.set_description(tooltip);
+                }
+            }
+            if named {
+                if let Some(parent) = self.named_stack.last_mut() {
+                    *parent = true;
+                }
+            }
             self.all_nodes.push((id, node));
         }
     }
@@ -475,6 +526,7 @@ impl A11yNodeBuilder {
         self.all_nodes.clear();
         self.ids_stack.clear();
         self.nodes_stack.clear();
+        self.named_stack.clear();
         self.seen_ids.clear();
         #[cfg(debug_assertions)]
         self.node_info.clear();
@@ -485,6 +537,7 @@ impl A11yNodeBuilder {
 
         self.ids_stack.push(ROOT_NODE_ID);
         self.nodes_stack.push(root_node);
+        self.named_stack.push(false);
         self.focus = None;
         self.active_descendant = None;
     }
@@ -528,15 +581,12 @@ impl A11yNodeBuilder {
     }
 
     pub(crate) fn set_focus(&mut self, id: NodeId) {
-        if self.focus.is_some() {
-            if cfg!(debug_assertions) {
-                panic!("set_focus called more than once in a single frame");
-            } else {
-                log::warn!(
-                    "a11y: set_focus called more than once in a single frame; \
-                     using last-wins ({id:?})"
-                );
-            }
+        // Trek: last wins in every build. Two elements can track the one focus handle (a
+        // control and the row it sits in); now that roles are inferred, both have nodes.
+        if self.focus.is_some_and(|focus| focus != id) {
+            log::debug!(
+                "a11y: set_focus called more than once in a single frame; using last-wins ({id:?})"
+            );
         }
         self.focus = Some(id);
     }
@@ -631,6 +681,13 @@ impl A11yNodeBuilder {
 
         update
     }
+}
+
+/// Trek: whether a node, by itself, gives its parent words to read: a label, or text.
+fn gives_words(node: &accesskit::Node) -> bool {
+    node.label().is_some_and(|l| !l.trim().is_empty())
+        || (node.role() == accesskit::Role::Label
+            && node.value().is_some_and(|v| !v.trim().is_empty()))
 }
 
 #[cfg(test)]
@@ -809,17 +866,18 @@ mod tests {
         builder.set_active_descendant(NodeId(2));
     }
 
-    // Setting focus twice in one frame means two elements both claimed window
-    // focus; that panics in debug and falls back to last-wins in release.
+    // Trek: setting focus twice in one frame (two elements tracking one focus
+    // handle) keeps the last, in every build.
     #[test]
-    #[cfg_attr(
-        debug_assertions,
-        should_panic(expected = "set_focus called more than once")
-    )]
-    fn setting_focus_twice_panics_in_debug() {
+    fn setting_focus_twice_keeps_the_last() {
         let mut builder = new_builder();
+        assert!(builder.push(NodeId(1), test_node()));
         builder.set_focus(NodeId(1));
+        builder.pop();
+        assert!(builder.push(NodeId(2), test_node()));
         builder.set_focus(NodeId(2));
+        builder.pop();
+        assert_eq!(builder.finalize().focus, NodeId(2));
     }
 
     // Focusing a node that was never registered as focusable is a bug: panic in

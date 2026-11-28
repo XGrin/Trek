@@ -8,6 +8,7 @@
 //! Basecamp reads the same `Summary` (`summary`); older phones, the recap through the helpers at
 //! the end of this file.
 
+use crate::ui::Tip as _;
 use crate::palette;
 use crate::scale::text;
 use crate::ui;
@@ -485,10 +486,7 @@ impl Basecamp {
                             .id(("basecamp-total", i))
                             .test_support()
                             .when_some(tip, |el, tip| {
-                                el.tooltip(move |window, cx| {
-                                    gpui_kit::component::tooltip::Tooltip::new(tip.clone())
-                                        .build(window, cx)
-                                })
+                                el.tip(tip.clone())
                             })
                             .flex_1()
                             .min_w_0()

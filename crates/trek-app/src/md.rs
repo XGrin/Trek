@@ -6,6 +6,7 @@
 //! spacing that all follow the transcript's text size (`Metrics`). Inline code stays quiet, and
 //! folders in path chips take the project's colour.
 
+use crate::ui::Tip as _;
 use crate::fluent;
 use crate::scale::{radius, text};
 use gpui_kit::base::Easing;
@@ -908,9 +909,7 @@ impl MarkdownPlugin for PathChips {
                 crate::file_icon::badge(path_part(trimmed), size, cx)
             })
             .child(label)
-            .tooltip(move |window, cx| {
-                gpui_kit::component::tooltip::Tooltip::new(tooltip.clone()).build(window, cx)
-            })
+            .tip(tooltip.clone())
             .when_some(resolved, |el, path| {
                 el.cursor_pointer()
                     .hover(move |s| s.bg(hover))

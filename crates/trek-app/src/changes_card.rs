@@ -5,6 +5,7 @@
 //! header, and a "Show N more" row past the first few. Drawn with the theme's foreground at low
 //! opacities, like the rest of the transcript, so it sits right on Night, Paper and glass alike.
 
+use crate::ui::Tip as _;
 use crate::fluent;
 use crate::scale::{radius, text, to_rems};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -254,9 +255,7 @@ fn file_row(ix: usize, i: usize, f: &FileChange, actions: &Actions, cx: &App) ->
         .text_size(px(text::BODY))
         .cursor_pointer()
         .hover(|s| s.bg(theme.foreground.opacity(0.045)))
-        .tooltip(move |window, cx| {
-            gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-        })
+        .tip(tip.clone())
         .on_click(move |_, window, cx| match &view {
             Some(view) => view(Some(file.path.clone()), window, cx),
             None => reveal(&file, window, cx),

@@ -2,6 +2,7 @@
 //! from the ACP Registry, installed in a click, or a command of the user's own. Pay-per-token
 //! model APIs aren't agents to add: the footer points to where their keys go.
 
+use crate::ui::Tip as _;
 use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text};
@@ -458,9 +459,7 @@ impl AddAgentSheet {
                 .text_color(muted.opacity(0.7))
                 .hover(|s| s.text_color(theme.foreground))
                 .child(Icon::new(crate::assets::Lucide::SquareArrowOutUpRight).size(px(11.)))
-                .tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new("Open its website").build(window, cx)
-                })
+                .tip("Open its website")
                 .on_click(move |_, _, cx| cx.open_url(&url))
         });
         h_flex()

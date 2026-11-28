@@ -3,6 +3,7 @@
 //! Undo is off while a turn runs (it would race the agent) and gone outside git; Undo all asks
 //! to be pressed again before it goes ahead.
 
+use crate::ui::Tip as _;
 use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text};
@@ -119,16 +120,7 @@ pub fn pending_bar(
                 el.child(
                     link("ai-undo-all")
                         .when(busy, |el| el.opacity(0.45).cursor_default())
-                        .tooltip(move |window, cx| {
-                            gpui_kit::component::tooltip::Tooltip::new(crate::keys::shared(
-                                if busy {
-                                    "Stop the running turn to undo"
-                                } else {
-                                    "Undo all (⌘⇧⌫, twice)" // keys::shared
-                                },
-                            ))
-                            .build(window, cx)
-                        })
+                        .tip(crate::keys::shared( if busy { "Stop the running turn to undo" } else { "Undo all (⌘⇧⌫, twice)" // keys::shared }, ))
                         .when(armed, |el| el.text_color(palette::red(cx)))
                         // Its shortcut is in the tooltip: the bar has to fit a narrow chat.
                         .child(if armed {

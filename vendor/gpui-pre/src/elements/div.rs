@@ -1328,6 +1328,21 @@ pub trait StatefulInteractiveElement: InteractiveElement {
         self
     }
 
+    /// Trek: the words this element's tooltip shows. Assistive technology names the element by
+    /// them when nothing in it has words of its own (an icon button), and reads them as its help
+    /// otherwise. (A tooltip is built only on hover, so its words can't be read from it.)
+    fn aria_tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
+        self.interactivity().aria.tooltip = Some(tooltip.into());
+        self
+    }
+
+    /// Trek: make this element a live region: when its text changes, assistive technology
+    /// announces it (politely, after what it's saying; assertively, at once).
+    fn aria_live(mut self, live: accesskit::Live) -> Self {
+        self.interactivity().aria.live = Some(live);
+        self
+    }
+
     /// Set the accessible description for this element. Unlike the label (which
     /// names the element), the description provides supplementary information
     /// that assistive technology announces after the name, role, and value -
@@ -1901,6 +1916,7 @@ impl Element for Div {
         // Equivalent to an HTML div with no role.
         self.interactivity
             .override_role
+            .or_else(|| self.interactivity.inferred_role())
             .filter(|role| *role != accesskit::Role::GenericContainer)
     }
 
@@ -2119,6 +2135,10 @@ pub(crate) struct AriaProperties {
     pub(crate) column_index: Option<usize>,
     pub(crate) row_count: Option<usize>,
     pub(crate) column_count: Option<usize>,
+    /// Trek: see `StatefulInteractiveElement::aria_tooltip`.
+    pub(crate) tooltip: Option<SharedString>,
+    /// Trek: see `StatefulInteractiveElement::aria_live`.
+    pub(crate) live: Option<accesskit::Live>,
 }
 
 /// The interactivity struct. Powers all of the general-purpose
@@ -3548,9 +3568,34 @@ impl Interactivity {
         style
     }
 
+    /// Trek: the role an element with an id and no role of its own has from what it does: one
+    /// that can be clicked is a button, and one given words for assistive technology (a label, a
+    /// tooltip, a live region) a group, so they reach it. Without this only elements given a role
+    /// were in the tree, and hardly any hand-built control was.
+    pub(crate) fn inferred_role(&self) -> Option<accesskit::Role> {
+        self.element_id.as_ref()?;
+        if !self.click_listeners.is_empty() {
+            Some(accesskit::Role::Button)
+        } else if self.aria.label.is_some() || self.aria.tooltip.is_some() || self.aria.live.is_some() {
+            Some(if self.aria.live.is_some() {
+                accesskit::Role::Status
+            } else {
+                accesskit::Role::Group
+            })
+        } else {
+            None
+        }
+    }
+
     pub(crate) fn write_a11y_info(&self, node: &mut accesskit::Node) {
         if let Some(id) = &self.aria.author_id {
             node.set_author_id(id.to_string());
+        }
+        if let Some(tooltip) = &self.aria.tooltip {
+            node.set_tooltip(tooltip.to_string());
+        }
+        if let Some(live) = self.aria.live {
+            node.set_live(live);
         }
         if let Some(label) = &self.aria.label {
             node.set_label(label.to_string());

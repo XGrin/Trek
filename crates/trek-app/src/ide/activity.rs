@@ -1,6 +1,7 @@
 //! The primary side bar: a row of view icons along its top (as Cursor has them, saving VS Code's
 //! 48 px rail), and the view they pick: Explorer, Search or Source Control.
 
+use crate::ui::Tip as _;
 use super::IdeWorkbench;
 use crate::fluent::{self, PillExt as _};
 use crate::scale::{radius, text};
@@ -128,10 +129,7 @@ impl IdeWorkbench {
                                 }),
                         )
                     })
-                    .tooltip(move |window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(v.tooltip().into_owned())
-                            .build(window, cx)
-                    })
+                    .tip(v.tooltip().into_owned())
                     .on_click(cx.listener(move |this, _, window, cx| this.show_view(v, window, cx)))
             }))
     }

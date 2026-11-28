@@ -2,6 +2,7 @@
 //! plus the cards the agent puts to the user (approvals, questions, plans). The working bar above
 //! the composer is its own view (`working_bar`).
 
+use crate::ui::Tip as _;
 use crate::activity::{Place, ToolKind, kind_icon, placement, summarize, tool_kind};
 use crate::fluent;
 use crate::palette;
@@ -444,6 +445,9 @@ fn layout(items: &[Item], live_reasoning: Option<usize>) -> (Vec<Slot>, Vec<usiz
 
 pub struct ThreadView {
     workspace: Entity<Workspace>,
+    /// The thread this view last saw a turn running in, so a screen reader hears when it ends
+    /// (`turn_announcer`), and doesn't hear "finished" for a thread only opened.
+    heard_turn: Option<String>,
     /// The main window's transcript follows its route; a thread window's shows one thread.
     scope: Scope,
     scroller: Entity<MessageScrollerState>,
@@ -728,6 +732,29 @@ pub fn limit_when(
 }
 
 impl ThreadView {
+    /// What a screen reader announces as a turn starts and ends ("Claude Code is working",
+    /// "Claude Code finished"): a live region with nothing on screen, its words changing as the
+    /// turn does. Only a turn seen running in this thread is announced as finished.
+    fn turn_announcer(&mut self, at: &RowContext) -> impl IntoElement {
+        let name = at.agent.display_name();
+        let words = if at.busy {
+            self.heard_turn = Some(at.thread.clone());
+            Some(format!("{name} is working"))
+        } else if self.heard_turn.as_deref() == Some(at.thread.as_str()) {
+            Some(format!("{name} finished"))
+        } else {
+            None
+        };
+        div()
+            .id("turn-announcer")
+            .absolute()
+            .size_0()
+            .overflow_hidden()
+            .role(Role::Status)
+            .aria_live(gpui_kit::accesskit::Live::Polite)
+            .when_some(words, |el, words| el.aria_value(words))
+    }
+
     pub fn new(
         workspace: Entity<Workspace>,
         scope: Scope,
@@ -796,6 +823,7 @@ impl ThreadView {
             expanded_gen: 0,
             revealed: 0,
             flash: None,
+            heard_turn: None,
             _flash_timer: None,
             fonts: (0., 0.),
             active: window.is_window_active() || crate::mascot::force_active(),
@@ -2538,6 +2566,9 @@ impl ThreadView {
                     div().w_full().child(
                         v_flex()
                             .id(("user-msg", ix))
+                            // A screen reader reads each message as a group named for who sent it.
+                            .role(Role::Group)
+                            .aria_label("You")
                             .test_support()
                             .w_full()
                             .group("user-msg")
@@ -2815,10 +2846,7 @@ impl ThreadView {
                         } else {
                             "Verification failed"
                         })
-                        .tooltip(move |window, cx| {
-                            gpui_kit::component::tooltip::Tooltip::new(tip.clone())
-                                .build(window, cx)
-                        })
+                        .tip(tip.clone())
                 });
                 // The agent said back what it was asked: the user confirms or corrects it.
                 let restated = trek_core::restate::asked_in_turn(items, ix);
@@ -3013,6 +3041,8 @@ impl ThreadView {
                     ),
                 )
                 .id(("answer", ix))
+                .role(Role::Group)
+                .aria_label(at.agent.display_name())
                 .test_support()
                 .into_any_element(),
                 None => div().into_any_element(),
@@ -3604,10 +3634,7 @@ impl ThreadView {
                                 .py_1()
                                 .text_size(to_rems(text::LABEL))
                                 // What the agent said, in its words.
-                                .tooltip(move |window, cx| {
-                                    gpui_kit::component::tooltip::Tooltip::new(words.clone())
-                                        .build(window, cx)
-                                })
+                                .tip(words.clone())
                                 .child(
                                     Icon::new(crate::assets::Lucide::Gauge)
                                         .small()
@@ -3666,12 +3693,7 @@ impl ThreadView {
                             .py_2()
                             .text_size(to_rems(text::META))
                             .text_color(muted)
-                            .tooltip(|window, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new(
-                                    "The new agent picks the conversation up from a recap of it",
-                                )
-                                .build(window, cx)
-                            })
+                            .tip("The new agent picks the conversation up from a recap of it",)
                             .child(
                                 Icon::new(crate::assets::Lucide::ArrowLeftRight)
                                     .xsmall()
@@ -3765,10 +3787,7 @@ impl ThreadView {
                                     .py(px(6.))
                                     .mx(px(-8.))
                                     .rounded(px(fluent::control(radius::BUTTON)))
-                                    .tooltip(move |window, cx| {
-                                        gpui_kit::component::tooltip::Tooltip::new(tip)
-                                            .build(window, cx)
-                                    })
+                                    .tip(tip)
                                     .when_some(go, |el, go| {
                                         el.cursor_pointer()
                                             .hover(|s| s.bg(theme.list_hover))
@@ -3829,10 +3848,7 @@ impl ThreadView {
                                 .rounded(px(fluent::control(radius::CONTROL)))
                                 .text_size(to_rems(text::META))
                                 .text_color(muted)
-                                .tooltip(move |window, cx| {
-                                    gpui_kit::component::tooltip::Tooltip::new(tip)
-                                        .build(window, cx)
-                                })
+                                .tip(tip)
                                 .when_some(go, |el, go| {
                                     el.cursor_pointer()
                                         .hover(|s| s.bg(theme.list_hover))
@@ -5577,11 +5593,13 @@ impl Render for ThreadView {
         };
         let flash = self.flash;
         let jump = self.jump_to_latest(window, cx);
+        let announcer = self.turn_announcer(&at);
         v_flex()
             .size_full()
             .relative()
             .child(forget)
             .child(room)
+            .child(announcer)
             .child(
                 div()
                     .id("transcript-scroll")

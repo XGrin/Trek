@@ -2,6 +2,7 @@
 //! happen, what goes with it (its size, and the text itself a click away) and the way to stay.
 //! Nothing is committed until the message goes (`workspace::switching`).
 
+use crate::ui::Tip as _;
 use super::{Composer, look};
 use crate::fluent;
 use crate::scale::{radius, text};
@@ -133,10 +134,7 @@ impl Composer {
                                 .flex_1()
                                 .min_w_0()
                                 .line_height(px(17.))
-                                .tooltip(move |window, cx| {
-                                    gpui_kit::component::tooltip::Tooltip::new(whole.clone())
-                                        .build(window, cx)
-                                })
+                                .tip(whole.clone())
                                 .child(
                                     div()
                                         .min_w_0()

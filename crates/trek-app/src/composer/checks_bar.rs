@@ -1,6 +1,7 @@
 //! The bar above the composer when a pull request the thread opened has failing checks: what's
 //! failing, and the way to hand it to the agent (`workspace::pr_checks`).
 
+use crate::ui::Tip as _;
 use super::Composer;
 use crate::fluent;
 use crate::palette;
@@ -115,10 +116,7 @@ impl Composer {
                                 .truncate()
                                 .text_color(theme.muted_foreground)
                                 .when(!compact, |el| el.child(detail))
-                                .tooltip(move |window, cx| {
-                                    gpui_kit::component::tooltip::Tooltip::new(whole.clone())
-                                        .build(window, cx)
-                                }),
+                                .tip(whole.clone()),
                         )
                         .when(offer.sending, |el| {
                             el.child(

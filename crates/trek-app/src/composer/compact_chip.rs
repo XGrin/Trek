@@ -3,6 +3,7 @@
 //! why in its tooltip, one click compacts, and it goes once used or dismissed. It stays away from
 //! small threads (`workspace::compact_offer`).
 
+use crate::ui::Tip as _;
 use super::Composer;
 use crate::fluent::{self, PillExt as _};
 use crate::scale::text;
@@ -77,9 +78,7 @@ impl Composer {
             .cursor_pointer()
             .hover(|s| s.border_color(theme.foreground.opacity(0.16)))
             .text_size(px(text::BODY))
-            .tooltip(move |window, cx| {
-                gpui_kit::component::tooltip::Tooltip::new(why.clone()).build(window, cx)
-            })
+            .tip(why.clone())
             .child(
                 Icon::new(crate::assets::Lucide::ChevronsDownUp)
                     .size(px(12.))

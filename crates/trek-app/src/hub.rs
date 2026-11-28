@@ -16,6 +16,7 @@
 //! hairline and a soft shadow, 28 px rows. Menus a row has (the caret of a split row, the branch
 //! list) unfold inside the card, so a click in them never lands outside it.
 
+use crate::ui::Tip as _;
 use crate::assets::Lucide;
 use crate::composer::look;
 use crate::scale::{radius, text};
@@ -1640,9 +1641,7 @@ fn card(
                     .child(icon(glyph, cx))
                     .child(label(name))
                     .child(trailing(detail, cx))
-                    .tooltip(move |window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-                    })
+                    .tip(tip.clone())
                     .on_click(move |_, window, cx| {
                         close(&pop, window, cx);
                         open_source(&s2, window, cx);

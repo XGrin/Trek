@@ -3,6 +3,7 @@
 //! its menu, the context ring, and the `/`, `@` and `$` picker over the text. Each composer keeps
 //! a `Pickers` and implements `PickerHost`; the functions here draw and drive them for it.
 
+use crate::ui::Tip as _;
 use super::{default_model, hand_icon, look, model_name, same_model};
 use crate::fluent;
 use crate::mentions::{self, PickIcon, PickItem, PickKind, Trigger};
@@ -246,9 +247,7 @@ pub fn context_ring(used: u64, window: u64, cx: &App) -> AnyElement {
         .justify_center()
         .rounded(px(fluent::control(radius::BUTTON)))
         .hover(|s| s.bg(theme.foreground.opacity(0.065)))
-        .tooltip(move |window, cx| {
-            gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-        })
+        .tip(tip.clone())
         .child(crate::context_popover::dial(used, window, cx))
         .into_any_element()
 }
@@ -936,9 +935,7 @@ fn model_panel<H: PickerHost>(
             .cursor_pointer()
             .when(active, |el| el.bg(look::pressed(cx)))
             .hover(|s| s.bg(look::chip_fill(cx)))
-            .tooltip(move |window, cx| {
-                gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-            })
+            .tip(tip.clone())
             .child(icon)
             .on_click(cx.listener(move |this: &mut H, _, window, cx| {
                 let p = this.pickers();

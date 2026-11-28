@@ -1,6 +1,7 @@
 //! Worktree pieces shared by the sidebar, the title bars, the composer and the Git tool: the
 //! branch chip, and the confirmations before a worktree goes (each says what would be lost).
 
+use crate::ui::Tip as _;
 use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text, to_rems};
@@ -56,7 +57,7 @@ pub fn branch_chip_up_to(
         })
         .child(Icon::new(crate::assets::Lucide::GitBranch).xsmall())
         .child(div().min_w_0().truncate().child(label))
-        .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
+        .tip(tip.clone())
         .into_any_element()
 }
 

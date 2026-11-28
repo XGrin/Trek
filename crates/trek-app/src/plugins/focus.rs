@@ -13,6 +13,7 @@
 //! front) stops asking, and the next frame picks up where time has got to. With Reduce motion the
 //! hiker stands as it goes.
 
+use crate::ui::Tip as _;
 use crate::assets::Lucide;
 use crate::composer::look;
 use crate::workspace::{Workspace, WorkspaceEvent};
@@ -520,10 +521,7 @@ fn chip_element(
             let ws = ws.clone();
             el.cursor_pointer()
                 .hover(|s| s.bg(theme.foreground.opacity(0.08)))
-                .tooltip(|window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new("Change the length")
-                        .build(window, cx)
-                })
+                .tip("Change the length")
                 .on_click(move |_, _, cx| control("length", &ws, cx))
         });
     h_flex()

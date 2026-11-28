@@ -2,6 +2,7 @@
 //! is and what the file is on the right. A view of its own, so the caret moving redraws only
 //! this row.
 
+use crate::ui::Tip as _;
 use super::{IdeWorkbench, PanelTab, SideView};
 use crate::editor::EditorView;
 use crate::scale::text;
@@ -227,10 +228,7 @@ impl Render for IdeStatus {
                             Self::item("ide-status-lsp-missing", cx)
                                 .child("○")
                                 .child(format!("{program} not found"))
-                                .tooltip(move |window, cx| {
-                                    gpui_kit::component::tooltip::Tooltip::new(tip.clone())
-                                        .build(window, cx)
-                                })
+                                .tip(tip.clone())
                                 .test_support(),
                         )
                     })

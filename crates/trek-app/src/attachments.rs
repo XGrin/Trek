@@ -5,6 +5,7 @@
 //! with its name and size). Files are mentioned after the message as `@path` as it goes
 //! (`trek_core::media::split_attached` reads them back off it).
 
+use crate::ui::Tip as _;
 use crate::fluent::{self, PillExt as _};
 use crate::mentions;
 use crate::scale::{radius, text};
@@ -1095,9 +1096,7 @@ fn file_tile(
         .bg(theme.secondary)
         .cursor_pointer()
         .hover(|s| s.border_color(theme.foreground.opacity(0.35)))
-        .tooltip(move |window, cx| {
-            gpui_kit::component::tooltip::Tooltip::new(shown.clone()).build(window, cx)
-        })
+        .tip(shown.clone())
         .child(
             h_flex().h_full().min_w_0().child(preview).child(
                 gpui_kit::component::v_flex()
@@ -1191,9 +1190,7 @@ pub fn sent_file_chip(id: impl Into<ElementId>, path: &Path, cx: &App) -> AnyEle
     };
     chip.test_support()
         .cursor_pointer()
-        .tooltip(move |window, cx| {
-            gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-        })
+        .tip(tip.clone())
         .on_click(move |_, window, cx| {
             if open.is_dir() {
                 cx.open_with_system(&open);

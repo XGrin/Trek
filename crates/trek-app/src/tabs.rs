@@ -2,6 +2,7 @@
 //! thread" tab while a draft is open there, and + for another. Click to bring a tab forward, ×
 //! (or ⌘W) to close it, drag to reorder, ⌃Tab / ⌃⇧Tab to step through. See `workspace::tabs`.
 
+use crate::ui::Tip as _;
 use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text};
@@ -231,12 +232,7 @@ pub fn strip(workspace: &Entity<Workspace>, glass: bool, cx: &App) -> Option<Any
                             .xsmall()
                             .text_color(theme.muted_foreground),
                     )
-                    .tooltip(|window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(crate::keys::shared(
-                            "Close tab (⌘W)", // keys::shared
-                        ))
-                        .build(window, cx)
-                    })
+                    .tip(crate::keys::shared( "Close tab (⌘W)", // keys::shared ))
                     .on_click(move |_, _, cx| {
                         cx.stop_propagation();
                         let id = close_id.clone();

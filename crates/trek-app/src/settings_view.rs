@@ -44,6 +44,7 @@ pub mod shown {
     }
 }
 
+use crate::ui::Tip as _;
 use crate::fluent::{self, PillExt as _};
 use crate::palette;
 use crate::scale::{radius, text, to_rems};
@@ -1331,10 +1332,7 @@ impl SettingsView {
                         )
                     })
                     .when(!tools.is_empty(), |el| {
-                        el.tooltip(move |window, cx| {
-                            gpui_kit::component::tooltip::Tooltip::new(all.clone())
-                                .build(window, cx)
-                        })
+                        el.tip(all.clone())
                     })
                     .into_any_element()
             }

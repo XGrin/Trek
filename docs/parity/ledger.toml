@@ -116,6 +116,19 @@ code = ["crates/trek-app/src/system.rs", "crates/trek-core/src/settings.rs", "cr
 tests = ["crates/trek-app/tests/screens.rs", "crates/trek-app/tests/scaling.rs"]
 
 [[feature]]
+id = "screen-readers"
+area = "App"
+what = "Screen readers read the window: every control named, all visible text, sidebar rows with their state, messages as groups, the composer as an editable text field, focus moves and finished turns announced"
+macos = "yes"
+windows = "partial"
+linux = "partial"
+live_skip = "Read through the system's accessibility API, not the window's commands: on a Mac the competitor benchmark's axprobe (bench-report/scripts/axprobe.swift, branch bench/competitors-2026-11) reads the isolated app as VoiceOver does (the verify-trek feature map's Screen readers page). tests/accessibility.rs reads the same tree through AccessKit's consumer on every platform's CI."
+how = { macos = "VoiceOver, through AccessKit's macOS adapter (NSAccessibility) in GPUI's window.", windows = "Narrator and NVDA, through AccessKit's UI Automation adapter: the same tree, built by the same code.", linux = "Orca, through AccessKit's AT-SPI adapter on X11 and Wayland: the same tree, built by the same code." }
+note = "Windows and Linux build the tree the Mac does (one code path in GPUI and Trek, which tests/accessibility.rs checks on every platform's CI), but neither has been heard through its screen reader yet: Narrator or NVDA on a PC, Orca on a Linux desktop, would make them yes."
+code = ["vendor/gpui-pre/src/window/a11y.rs", "vendor/gpui-pre/src/elements/div.rs", "vendor/gpui-pre/src/elements/text.rs", "vendor/gpui-component/src/button/button.rs", "crates/trek-app/src/ui.rs", "crates/trek-app/src/thread_view.rs", "crates/trek-app/src/sidebar/look.rs"]
+tests = ["crates/trek-app/tests/accessibility.rs"]
+
+[[feature]]
 id = "themes"
 area = "App"
 what = "Trek themes: a whole look in one file (colours, fonts, corners, density, art, glass, motion), switched with a cross-fade; user and agent-made themes from the themes folder"

@@ -392,7 +392,8 @@ pub fn glass_sheen(glass: Option<f32>, cx: &App) -> Option<AnyElement> {
     )
 }
 
-/// Square ghost icon button with a tooltip.
+/// Square ghost icon button with a tooltip. Its tooltip names it for a screen reader, without
+/// the shortcut (`spoken`).
 pub fn icon_button(
     id: impl Into<ElementId>,
     icon: impl Into<Icon>,
@@ -404,8 +405,39 @@ pub fn icon_button(
         .ghost()
         .small()
         .icon(icon)
+        .accessibility_label(spoken(&tooltip))
         .tooltip(crate::keys::shared(&tooltip))
 }
+
+/// A tooltip's words as a screen reader says them: without the shortcut in parentheses at its end
+/// ("Settings (⌘,)" is "Settings"), which VoiceOver reads as "command comma" and the shortcut
+/// itself already says.
+pub fn spoken(tip: &str) -> SharedString {
+    let tip = tip.trim();
+    if let Some(open) = tip.rfind(" (")
+        && tip.ends_with(')')
+    {
+        let inside = &tip[open + 2..tip.len() - 1];
+        let keys = inside.chars().any(|c| matches!(c, '⌘' | '⌥' | '⇧' | '⌃' | '↩' | '⎋'))
+            || ["Ctrl+", "Alt+", "Shift+", "Win+"].iter().any(|k| inside.contains(k));
+        if keys {
+            return SharedString::from(tip[..open].trim_end().to_string());
+        }
+    }
+    SharedString::from(tip.to_string())
+}
+
+/// A hand-built control's tooltip, which also names it for a screen reader when nothing in it has
+/// words (an icon), and is read as its help when something does (`aria_tooltip`). The tooltip
+/// itself is the kit's, as `.tip(text)` draws it.
+pub trait Tip: StatefulInteractiveElement + Sized {
+    fn tip(self, text: impl Into<SharedString>) -> Self {
+        let text: SharedString = text.into();
+        self.aria_tooltip(spoken(&text)).tip(text.clone())
+    }
+}
+
+impl<E: StatefulInteractiveElement> Tip for E {}
 
 /// A plain sidebar row: icon, label, optional shortcut hint.
 pub fn nav_row(
@@ -1145,11 +1177,7 @@ impl RenderOnce for Pill {
             .when(!self.flexible, |el| el.flex_none())
             .overflow_hidden()
             .children(self.children)
-            .when_some(self.tooltip, |el, t| {
-                el.tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(t.clone()).build(window, cx)
-                })
-            })
+            .when_some(self.tooltip, |el, t| el.tip(t))
             .when_some(self.on_click, |el, f| {
                 el.on_click(move |e, w, cx| f(e, w, cx))
             })
@@ -1190,11 +1218,7 @@ impl Pill {
             .when(!self.flexible, |el| el.flex_none())
             .overflow_hidden()
             .children(self.children)
-            .when_some(self.tooltip, |el, t| {
-                el.tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(t.clone()).build(window, cx)
-                })
-            })
+            .when_some(self.tooltip, |el, t| el.tip(t))
             .when_some(self.on_click, |el, f| {
                 el.on_click(move |e, w, cx| f(e, w, cx))
             })

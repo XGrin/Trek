@@ -16,6 +16,7 @@
 //! place, listing which files putting the checkpoint back would change, with that choice on
 //! or off.
 
+use crate::ui::Tip as _;
 use super::cards;
 use super::context;
 use super::restore::{self, Files};
@@ -1195,10 +1196,7 @@ impl AiTranscript {
                     })
                     .child(icon.size(px(11.)))
                     .child(label)
-                    .tooltip(move |window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(tooltip.clone())
-                            .build(window, cx)
-                    })
+                    .tip(tooltip.clone())
             };
         let (k1, k2) = (key.to_string(), key.to_string());
         let me = cx.weak_entity();

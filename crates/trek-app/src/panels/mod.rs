@@ -20,6 +20,7 @@ pub mod simulator;
 pub mod terminal;
 pub mod terminal_links;
 
+use crate::ui::Tip as _;
 use crate::fluent;
 use crate::scale::{radius, text, to_rems};
 use crate::ui;
@@ -790,10 +791,7 @@ impl Render for RightPanel {
                     .when(icon_only, {
                         let label = label.clone();
                         move |el| {
-                            el.tooltip(move |window, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new(label.clone())
-                                    .build(window, cx)
-                            })
+                            el.tip(label.clone())
                         }
                     })
                     .child(tool_icon(t.tool).xsmall())

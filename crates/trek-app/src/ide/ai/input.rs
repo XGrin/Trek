@@ -16,6 +16,7 @@
 //! The model and access menus and the `/` `@` `$` picker are the harness composer's
 //! (`composer::pickers`).
 
+use crate::ui::Tip as _;
 use super::context::{self, ContextChip};
 use super::restore::{self, Files};
 use crate::attachments::{self, Attaching, Outbox};
@@ -751,9 +752,7 @@ impl AiInput {
                 .text_size(px(text::LABEL))
                 .child(icon)
                 .child(div().min_w_0().truncate().child(label))
-                .tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-                })
+                .tip(tip.clone())
         };
         let close = |id: SharedString| {
             div()
@@ -903,9 +902,7 @@ impl AiInput {
                 .border_color(line)
                 .cursor_pointer()
                 .hover(|s| s.bg(theme.foreground.opacity(0.06)))
-                .tooltip(|window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new("Add context (@)").build(window, cx)
-                })
+                .tip("Add context (@)")
                 .child(
                     Icon::new(IconName::Plus)
                         .size(px(11.))
@@ -1168,10 +1165,7 @@ impl Render for AiInput {
             square("ai-stop")
                 .cursor_pointer()
                 .bg(theme.foreground.opacity(0.85))
-                .tooltip(|window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(crate::keys::shared("Stop (⌘.)"))
-                        .build(window, cx)
-                })
+                .tip(crate::keys::shared("Stop (⌘.)"))
                 // scale: ok, the stop glyph
                 .child(div().size(px(8.)).rounded(px(1.5)).bg(theme.background))
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -1244,7 +1238,7 @@ impl Render for AiInput {
             .child(self.chips_row(cx))
             .children(attachments_strip)
             .child(div().px(px(2.)).text_size(px(text::BODY)).child(
-                Textarea::new(&self.input).appearance(false).on_paste({
+                Textarea::new(&self.input).aria_label("Message").appearance(false).on_paste({
                     let me = cx.entity().downgrade();
                     move |item, window, cx| match attachments::pasted(item) {
                         Some(p) => me
@@ -1294,10 +1288,7 @@ impl Render for AiInput {
                             .rounded(px(fluent::control(radius::CONTROL)))
                             .cursor_pointer()
                             .hover(|s| s.bg(theme.foreground.opacity(0.07)))
-                            .tooltip(|window, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new("Attach files")
-                                    .build(window, cx)
-                            })
+                            .tip("Attach files")
                             .child(
                                 Icon::new(crate::assets::Lucide::Paperclip)
                                     .size(px(13.))

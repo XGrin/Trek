@@ -13,6 +13,7 @@
 //! 12 ms at its size in points), four times a second while the picture is unfolded: the window
 //! is drawn from its own buffer, so what covers it doesn't show.
 
+use crate::ui::Tip as _;
 use crate::fluent;
 use crate::scale::{radius, text};
 use crate::workspace::{Route, Workspace};
@@ -639,9 +640,7 @@ impl Render for Pip {
                 .justify_center()
                 .text_color(muted)
                 .hover(|el| el.bg(fg.opacity(0.08)).text_color(fg))
-                .tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-                })
+                .tip(tip.clone())
                 .child(Icon::new(icon).xsmall())
         };
         // Worded, not a bare square beside fold and close, where it would read as a window control.
@@ -658,9 +657,7 @@ impl Render for Pip {
                 .text_size(px(text::LABEL))
                 .text_color(muted)
                 .hover(|el| el.bg(fg.opacity(0.08)).text_color(fg))
-                .tooltip(|window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(STOP).build(window, cx)
-                })
+                .tip(STOP)
                 .child(Icon::new(Lucide::Square).xsmall())
                 .child("Stop")
                 .on_click(move |_, _, cx| BackgroundUse::stop_current(&model, cx))

@@ -29,6 +29,7 @@
 //! on its approval card (`Workspace::browser_ask`). Trek turns AssistiveTouch on when a tap needs
 //! a pointer and off again when the agent lets go or the user takes the phone back.
 
+use crate::ui::Tip as _;
 use crate::assets::Lucide;
 use crate::fluent;
 use crate::scale::{text, to_rems};
@@ -2425,12 +2426,7 @@ impl PhonePanel {
                                 .border_1()
                                 .border_color(rgb(0x000000).opacity(0.25))
                                 .hover(|s| s.bg(rgb(0xFFFFFF).opacity(0.9)))
-                                .tooltip(|window, cx| {
-                                    gpui_kit::component::tooltip::Tooltip::new(
-                                        "Home Screen (or drag up for the App Switcher)",
-                                    )
-                                    .build(window, cx)
-                                }),
+                                .tip("Home Screen (or drag up for the App Switcher)",),
                         )
                     },
                 )

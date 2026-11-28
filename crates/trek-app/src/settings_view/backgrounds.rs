@@ -1,6 +1,7 @@
 //! Settings › Appearance › Background: the gallery of collections (`crate::backgrounds`), where
 //! the art shows and how dim it is.
 
+use crate::ui::Tip as _;
 use super::SettingsView;
 use crate::backgrounds::{self, Collection, PIECES};
 use crate::fluent;
@@ -239,9 +240,7 @@ impl SettingsView {
                     .child(label),
             )
             .when_some(credit, |el, credit| {
-                el.tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(credit).build(window, cx)
-                })
+                el.tip(credit)
             })
             .on_click(move |_, _, cx| {
                 let spec = spec.clone();

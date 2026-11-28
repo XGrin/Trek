@@ -14,6 +14,7 @@
 //! file, and the edit comes back as a pending hunk like any other. A card over the text rather
 //! than between lines: the editor has no block decorations (yet).
 
+use crate::ui::Tip as _;
 use crate::scale::{radius, text, to_rems};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -1514,13 +1515,7 @@ impl EditorView {
                             el.child(span(format!("−{removed}"), palette::red(cx)))
                         })
                         .when(!removed_text.is_empty(), |el| {
-                            el.tooltip(move |window, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new(format!(
-                                    "Taken out:\n{}",
-                                    removed_text.trim_end()
-                                ))
-                                .build(window, cx)
-                            })
+                            el.tip(format!( "Taken out:\n{}", removed_text.trim_end() ))
                         }),
                 )
                 .child(
