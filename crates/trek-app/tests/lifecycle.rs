@@ -1,6 +1,7 @@
 //! Threads over time: snoozes waking, settling on their own (after days, or once their branch is
-//! merged), agent sessions shut down when idle and resumed on the next message, and follow-ups
-//! queued behind a turn.
+//! merged), agent sessions shut down when idle (`idle_sessions`: what keeps one, and how the
+//! next message or typing one resumes it, whole and in order), and follow-ups queued behind a
+//! turn.
 
 mod common;
 
@@ -9,6 +10,7 @@ use gpui_kit::TestAppContext;
 use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
+use trek_app::idle_sessions::{self, IDLE_SESSION, Keep};
 use trek_app::workspace::Route;
 use trek_core::settings::FollowUp;
 use trek_core::store::{Item, Section, ToolStatus, now_ms};
@@ -474,28 +476,59 @@ fn imported_threads_taken_over_by_a_rewind_arent_tied_to_the_branch_they_were_im
     });
 }
 
+/// `secs` pass on the executor's clock, and the reaper looks (as it does every `REAP_EVERY`).
+fn idle_for(trek: &Trek, cx: &mut TestAppContext, secs: u64) {
+    cx.executor().advance_clock(Duration::from_secs(secs));
+    trek.update(cx, |ws, cx| {
+        ws.reap_idle_sessions(cx.background_executor().now())
+    });
+}
+
+fn alive(trek: &Trek, cx: &TestAppContext, id: &str) -> bool {
+    trek.read(cx, |ws, _| {
+        ws.live.get(id).is_some_and(|l| l.commands.is_some())
+    })
+}
+
+fn why_kept(trek: &Trek, cx: &mut TestAppContext, id: &str) -> Option<Keep> {
+    trek.update(cx, |ws, cx| {
+        idle_sessions::keep(&ws.quiet(id), cx.background_executor().now())
+    })
+}
+
+fn native(trek: &Trek, cx: &TestAppContext, id: &str) -> Option<String> {
+    trek.read(cx, |ws, _| ws.thread(id).and_then(|t| t.native_id.clone()))
+}
+
+fn notices(trek: &Trek, cx: &TestAppContext, id: &str, text: &str) -> usize {
+    trek.items(cx, id)
+        .iter()
+        .filter(|i| matches!(i, Item::Notice { text: t } if t == text))
+        .count()
+}
+
+fn to_draft(trek: &Trek, cx: &mut TestAppContext) {
+    let project = trek.project.clone();
+    trek.update(cx, |ws, cx| {
+        ws.navigate(
+            Route::Draft {
+                project: Some(project),
+            },
+            cx,
+        )
+    });
+}
+
 #[test]
-fn idle_sessions_are_shut_down_and_resume_on_the_next_message() {
+fn idle_sessions_end_after_ninety_seconds_and_resume_on_the_next_message() {
+    assert_eq!(IDLE_SESSION, Duration::from_secs(90));
     run(async |cx| {
         let trek = open(cx);
         let idle = trek.send(cx, "hello");
         trek.wait_done(cx, &idle, RunState::Idle).await;
-        let native = trek
-            .read(cx, |ws, _| {
-                ws.thread(&idle).and_then(|t| t.native_id.clone())
-            })
-            .expect("a session id");
-        // One on screen and one still working are left alone however long they're quiet.
-        let shown = trek.update(cx, |ws, cx| {
-            ws.navigate(
-                Route::Draft {
-                    project: Some(trek.project.clone()),
-                },
-                cx,
-            );
-            ws.route.clone()
-        });
-        assert!(matches!(shown, Route::Draft { .. }));
+        let first = native(&trek, cx, &idle).expect("a session id");
+        // A running turn keeps its session however long it runs.
+        to_draft(&trek, cx);
         let busy = trek.send(cx, "mock:long 60s");
         let bid = busy.clone();
         trek.wait(cx, "the long build", |ws| {
@@ -504,38 +537,32 @@ fn idle_sessions_are_shut_down_and_resume_on_the_next_message() {
                 .is_some_and(|l| l.turn_started.is_some() && l.commands.is_some())
         })
         .await;
-        let session = |trek: &Trek, cx: &TestAppContext, id: &str| {
-            trek.read(cx, |ws, _| {
-                ws.live.get(id).is_some_and(|l| l.commands.is_some())
-            })
-        };
 
-        let reap = |trek: &Trek, cx: &mut TestAppContext| {
-            trek.update(cx, |ws, cx| {
-                ws.reap_idle_sessions(cx.background_executor().now())
-            })
-        };
-        cx.executor().advance_clock(Duration::from_secs(14 * 60));
-        reap(&trek, cx);
-        assert!(session(&trek, cx, &idle), "14 minutes: kept");
-        cx.executor().advance_clock(Duration::from_secs(2 * 60));
-        reap(&trek, cx);
-        assert!(!session(&trek, cx, &idle), "16 minutes: shut down");
-        assert!(
-            session(&trek, cx, &busy),
-            "a running turn keeps its session"
-        );
+        idle_for(&trek, cx, 80);
+        assert!(alive(&trek, cx, &idle), "80 s: kept");
+        assert_eq!(why_kept(&trek, cx, &idle), Some(Keep::Recent));
+        idle_for(&trek, cx, 15);
+        assert!(!alive(&trek, cx, &idle), "95 s: ended");
+        assert!(alive(&trek, cx, &busy), "a running turn keeps its session");
+        assert_eq!(why_kept(&trek, cx, &busy), Some(Keep::Turn));
+
+        // On screen too, once it's quiet: nothing there needs the process.
         trek.update(cx, |ws, cx| ws.interrupt(&busy, cx));
         trek.wait_done(cx, &busy, RunState::Idle).await;
-        cx.executor().advance_clock(Duration::from_secs(16 * 60));
-        reap(&trek, cx);
-        assert!(session(&trek, cx, &busy), "on screen: kept");
+        assert!(trek.read(cx, |ws, _| ws.on_screen(&busy)));
+        idle_for(&trek, cx, 95);
+        assert!(!alive(&trek, cx, &busy), "on screen and quiet: ended");
 
-        // The next message starts the session again, resuming the same conversation.
+        // The next message starts the session again on the same conversation.
         trek.update(cx, |ws, cx| ws.navigate(Route::Thread(idle.clone()), cx));
-        trek.send(cx, "and again");
-        assert!(session(&trek, cx, &idle));
+        trek.send(cx, "mock:recall");
+        assert!(alive(&trek, cx, &idle));
         trek.wait_done(cx, &idle, RunState::Idle).await;
+        assert!(
+            trek.answers(cx, &idle).contains("hello"),
+            "it remembers: {}",
+            trek.answers(cx, &idle)
+        );
         let items = trek.items(cx, &idle);
         assert_eq!(
             items
@@ -545,98 +572,150 @@ fn idle_sessions_are_shut_down_and_resume_on_the_next_message() {
             2,
             "{items:?}"
         );
-        assert_eq!(
-            trek.read(cx, |ws, _| ws
-                .thread(&idle)
-                .and_then(|t| t.native_id.clone())),
-            Some(native),
-            "the same agent session"
-        );
-        assert!(!items.iter().any(|i| matches!(i, Item::Error { .. })));
+        assert_eq!(native(&trek, cx, &idle), Some(first), "the same agent session");
+        assert!(!items.iter().any(|i| matches!(i, Item::Error { .. })), "{items:?}");
     });
 }
 
 #[test]
-fn only_the_three_sessions_used_last_stay_fifteen_minutes() {
+fn nothing_that_waits_on_a_session_lets_it_go() {
     run(async |cx| {
         let trek = open(cx);
-        let mut ids = vec![];
-        for n in 0..5 {
-            trek.update(cx, |ws, cx| {
-                ws.navigate(
-                    Route::Draft {
-                        project: Some(trek.project.clone()),
-                    },
-                    cx,
-                )
-            });
-            let id = trek.send(cx, &format!("hello {n}"));
-            trek.wait_done(cx, &id, RunState::Idle).await;
-            // Apart on the executor's clock, so each was used after the one before.
-            cx.executor().advance_clock(Duration::from_secs(1));
-            ids.push(id);
-        }
-        // None of them on screen.
-        trek.update(cx, |ws, cx| {
-            ws.navigate(
-                Route::Draft {
-                    project: Some(trek.project.clone()),
-                },
-                cx,
-            )
-        });
-        let alive = |trek: &Trek, cx: &TestAppContext| -> Vec<bool> {
-            trek.read(cx, |ws, _| {
-                ids.iter()
-                    .map(|id| ws.live.get(id).is_some_and(|l| l.commands.is_some()))
-                    .collect()
-            })
-        };
-        let reap = |trek: &Trek, cx: &mut TestAppContext| {
-            trek.update(cx, |ws, cx| {
-                ws.reap_idle_sessions(cx.background_executor().now())
-            })
-        };
-        cx.executor().advance_clock(Duration::from_secs(4 * 60));
-        reap(&trek, cx);
-        assert_eq!(alive(&trek, cx), [true; 5], "4 minutes: all kept");
-        cx.executor().advance_clock(Duration::from_secs(2 * 60));
-        reap(&trek, cx);
-        assert_eq!(
-            alive(&trek, cx),
-            [false, false, true, true, true],
-            "6 minutes: the two used first are shut down, the three used last kept"
-        );
-        cx.executor().advance_clock(Duration::from_secs(10 * 60));
-        reap(&trek, cx);
-        assert_eq!(alive(&trek, cx), [false; 5], "16 minutes: all shut down");
+        // A dev server left running in the background, for a few seconds of real time.
+        let server = trek.send(cx, "mock:server 4s");
+        let sid = server.clone();
+        trek.wait(cx, "the server in the background", |ws| {
+            ws.live
+                .get(&sid)
+                .is_some_and(|l| l.turn_started.is_none() && !l.background.is_empty())
+        })
+        .await;
+        // A question waiting on the user.
+        to_draft(&trek, cx);
+        let asking = trek.send(cx, "question");
+        trek.wait_needs_you(cx, &asking).await;
 
-        // One shut down at five minutes resumes its conversation on the next message.
-        let first = ids[0].clone();
-        let native = trek.read(cx, |ws, _| {
-            ws.thread(&first).and_then(|t| t.native_id.clone())
-        });
-        assert!(native.is_some());
-        trek.update(cx, |ws, cx| ws.navigate(Route::Thread(first.clone()), cx));
-        trek.send(cx, "mock:recall");
-        trek.wait_done(cx, &first, RunState::Idle).await;
-        assert!(
-            trek.answers(cx, &first).contains("hello 0"),
-            "it remembers: {}",
-            trek.answers(cx, &first)
-        );
-        assert_eq!(
-            trek.read(cx, |ws, _| ws
-                .thread(&first)
-                .and_then(|t| t.native_id.clone())),
-            native,
-            "the same agent session"
-        );
+        idle_for(&trek, cx, 30 * 60);
+        assert!(alive(&trek, cx, &server), "its background work keeps it");
+        assert_eq!(why_kept(&trek, cx, &server), Some(Keep::Background));
+        assert!(alive(&trek, cx, &asking), "a question keeps it");
+        assert!(matches!(
+            why_kept(&trek, cx, &asking),
+            Some(Keep::Asking | Keep::Turn)
+        ));
+
+        // Once that's over, each goes after its own quiet spell.
+        let sid = server.clone();
+        trek.wait(cx, "the server to finish", |ws| {
+            ws.live.get(&sid).is_some_and(|l| l.background.is_empty())
+        })
+        .await;
+        trek.update(cx, |ws, cx| ws.interrupt(&asking, cx));
+        trek.wait_done(cx, &asking, RunState::Idle).await;
+        idle_for(&trek, cx, 60);
+        assert!(alive(&trek, cx, &server) && alive(&trek, cx, &asking));
+        idle_for(&trek, cx, 35);
+        assert!(!alive(&trek, cx, &server) && !alive(&trek, cx, &asking));
     });
 }
 
 #[test]
-fn the_warm_draft_session_is_dropped_after_ten_minutes() {
+fn the_first_messages_after_an_idle_stop_go_whole_and_in_order() {
+    run(async |cx| {
+        let trek = open_with(cx, |s| s.general.follow_up = FollowUp::Queue);
+        // On the mock's model that notes something as each session starts.
+        let id = trek.update(cx, |ws, cx| {
+            let t = ws
+                .store
+                .create_thread(
+                    Some(&trek.project),
+                    mock(),
+                    Some(trek_agents::mock::NOTICE_MODEL.into()),
+                    Effort::Medium,
+                    HandHolding::Auto,
+                )
+                .expect("thread");
+            ws.reload(cx);
+            ws.navigate(Route::Thread(t.id.clone()), cx);
+            t.id
+        });
+        trek.render(cx);
+        trek.send(cx, "alpha");
+        trek.wait_done(cx, &id, RunState::Idle).await;
+        let note = trek_agents::mock::START_NOTICE;
+        assert_eq!(notices(&trek, cx, &id, note), 1);
+        let first = native(&trek, cx, &id).expect("a session id");
+
+        idle_for(&trek, cx, 95);
+        assert!(!alive(&trek, cx, &id));
+        // Two messages at once: the first opens the session, the second queues behind it.
+        trek.send(cx, "bravo");
+        trek.send(cx, "charlie");
+        let tid = id.clone();
+        trek.wait(cx, "both turns", |ws| {
+            ws.live[&tid]
+                .items
+                .iter()
+                .filter(|i| matches!(i, Item::TurnEnd { .. }))
+                .count()
+                == 3
+        })
+        .await;
+        trek.wait_done(cx, &id, RunState::Idle).await;
+        trek.send(cx, "mock:recall");
+        trek.wait_done(cx, &id, RunState::Idle).await;
+
+        let items = trek.items(cx, &id);
+        let said: Vec<String> = items
+            .iter()
+            .filter_map(|i| match i {
+                Item::User { text, .. } => Some(text.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(said, ["alpha", "bravo", "charlie", "mock:recall"]);
+        // The agent got them whole and in that order.
+        let recall = trek.answers(cx, &id);
+        let at = |w: &str| recall.rfind(w).unwrap_or_else(|| panic!("{w}: {recall}"));
+        assert!(at("alpha") < at("bravo") && at("bravo") < at("charlie"), "{recall}");
+        // What the session said as it started again is in the transcript once.
+        assert_eq!(notices(&trek, cx, &id, note), 1, "{items:?}");
+        assert_eq!(native(&trek, cx, &id), Some(first));
+        assert!(!items.iter().any(|i| matches!(i, Item::Error { .. })), "{items:?}");
+    });
+}
+
+#[test]
+fn typing_keeps_a_session_and_starts_one_that_went() {
+    run(async |cx| {
+        let trek = open(cx);
+        let id = trek.send(cx, "hello");
+        trek.wait_done(cx, &id, RunState::Idle).await;
+        idle_for(&trek, cx, 80);
+        // Writing the next message: the session isn't idle.
+        trek.type_text(cx, "an");
+        idle_for(&trek, cx, 80);
+        assert!(alive(&trek, cx, &id), "80 s after typing: kept");
+        idle_for(&trek, cx, 15);
+        assert!(!alive(&trek, cx, &id), "95 s after typing: ended");
+        // Typing again starts it before the message goes.
+        trek.type_text(cx, "d again");
+        assert!(alive(&trek, cx, &id), "started again as the user types");
+        trek.press(cx, "enter");
+        trek.wait_done(cx, &id, RunState::Idle).await;
+        let items = trek.items(cx, &id);
+        assert!(
+            items
+                .iter()
+                .any(|i| matches!(i, Item::User { text, .. } if text == "and again")),
+            "{items:?}"
+        );
+        assert!(!items.iter().any(|i| matches!(i, Item::Error { .. })), "{items:?}");
+    });
+}
+
+#[test]
+fn the_warm_draft_session_is_dropped_once_idle() {
     run(async |cx| {
         let trek = open(cx);
         let warm = |trek: &Trek, cx: &TestAppContext| trek.read(cx, |ws, _| ws.warm.is_some());
@@ -678,15 +757,9 @@ fn the_warm_draft_session_is_dropped_after_ten_minutes() {
                 cx.background_executor().now(),
             ));
         });
-        cx.executor().advance_clock(Duration::from_secs(9 * 60));
-        trek.update(cx, |ws, cx| {
-            ws.reap_idle_sessions(cx.background_executor().now())
-        });
+        idle_for(&trek, cx, 80);
         assert!(warm(&trek, cx));
-        cx.executor().advance_clock(Duration::from_secs(2 * 60));
-        trek.update(cx, |ws, cx| {
-            ws.reap_idle_sessions(cx.background_executor().now())
-        });
+        idle_for(&trek, cx, 15);
         assert!(!warm(&trek, cx));
     });
 }

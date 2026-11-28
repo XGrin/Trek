@@ -836,6 +836,50 @@ pub struct SessionHandle {
     pub events: async_channel::Receiver<AgentEvent>,
     /// What the session's agent processes write to stderr (the IDE's Output panel shows it).
     pub log: SessionLog,
+    /// Whether the session can be ended while idle and opened again later with its whole
+    /// conversation (`Reopens`).
+    pub reopens: Reopens,
+}
+
+/// Whether a session can be shut down between turns and started again later on the id it
+/// reported (`AgentEvent::Started`, then `SessionConfig::resume`), the agent picking up its
+/// conversation exactly where it was: what lets Trek give an idle thread's agent process its
+/// memory back (`trek_app::idle_sessions`). Known as the session starts, or once the agent says
+/// (an ACP agent, in its `initialize` answer).
+///
+/// - Claude Code (`--resume`), Codex (`thread/resume`) and the scripted mock: yes, always.
+/// - An ACP agent (OpenCode, Droid, Gemini, Devin and the registry's): only one that offers
+///   `session/load`. One that doesn't would come back to a new, empty session (a recap at best),
+///   so it's kept alive.
+/// - Direct: no. It runs inside Trek, so there is no process to end, and it keeps no session of
+///   its own to resume: a new one would start from a recap.
+#[derive(Clone, Default, Debug)]
+pub struct Reopens(std::sync::Arc<std::sync::atomic::AtomicBool>);
+
+impl Reopens {
+    pub fn new(reopens: bool) -> Self {
+        Self(std::sync::Arc::new(std::sync::atomic::AtomicBool::new(
+            reopens,
+        )))
+    }
+
+    pub fn get(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub(crate) fn set(&self, reopens: bool) {
+        self.0.store(reopens, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// What's known of `agent` before its session has said anything (`Reopens`).
+    pub fn of(agent: &AgentId) -> bool {
+        match agent {
+            AgentId::ClaudeCode | AgentId::Codex => true,
+            AgentId::Direct(p) => trek_core::catalog::is_mock(p),
+            // Settled by the agent's `initialize` answer (`acp::run`).
+            AgentId::Acp(_) | AgentId::OpenCode | AgentId::Droid => false,
+        }
+    }
 }
 
 /// The last lines a session's agent processes wrote to stderr, oldest first.
@@ -881,6 +925,9 @@ impl SessionLog {
 tokio::task_local! {
     /// The log of the session whose task is running: the processes it starts write there.
     static SESSION_LOG: SessionLog;
+    /// Whether the session whose task is running can be reopened (`Reopens`), for an agent that
+    /// says so only once it's up.
+    static SESSION_REOPENS: Reopens;
     /// The account the running task's agent processes sign in with (`on_account`).
     static ACCOUNT_HOME: Option<trek_core::accounts::AccountHome>;
 }
@@ -895,6 +942,11 @@ pub async fn on_account<F: std::future::Future>(
     ACCOUNT_HOME
         .scope(account.and_then(|a| a.open()), work)
         .await
+}
+
+/// The running session can (or can't) be ended while idle and opened again (`Reopens`).
+pub(crate) fn session_reopens(reopens: bool) {
+    let _ = SESSION_REOPENS.try_with(|r| r.set(reopens));
 }
 
 /// Point a process about to start at the account of the task starting it, if it runs on one.
@@ -1104,8 +1156,9 @@ pub fn start_on(
         _ => cmd_rx,
     };
     let log = SessionLog::default();
+    let reopens = Reopens::new(Reopens::of(&config.agent));
     supervise(
-        SESSION_LOG.scope(log.clone(), async move {
+        SESSION_LOG.scope(log.clone(), SESSION_REOPENS.scope(reopens.clone(), async move {
             on_account(account.as_ref(), async move {
                 match &config.agent {
                     AgentId::ClaudeCode => claude::run(config, cmd_rx, events).await,
@@ -1120,13 +1173,14 @@ pub fn start_on(
                 }
             })
             .await
-        }),
+        })),
         ev_tx,
     );
     SessionHandle {
         commands: cmd_tx,
         events: ev_rx,
         log,
+        reopens,
     }
 }
 
@@ -2688,6 +2742,46 @@ mod tests {
         );
         let mock = AgentId::Direct(mock::PROVIDER.into());
         assert!(resumes_partway(&mock, None) && !resumes_partway(&mock, Some(mock::RECAP_MODEL)));
+    }
+
+    #[test]
+    fn which_sessions_can_be_ended_while_idle() {
+        let mock = AgentId::Direct(mock::PROVIDER.into());
+        for agent in [AgentId::ClaudeCode, AgentId::Codex, mock.clone()] {
+            assert!(Reopens::of(&agent), "{agent:?}");
+        }
+        // Direct runs in Trek and keeps no session to resume; an ACP agent says once it's up.
+        for agent in [
+            AgentId::Direct("anthropic".into()),
+            AgentId::OpenCode,
+            AgentId::Droid,
+            AgentId::Acp("gemini".into()),
+        ] {
+            assert!(!Reopens::of(&agent), "{agent:?}");
+        }
+        // The mock's session says so on its handle from the start.
+        let h = start(SessionConfig {
+            agent: mock,
+            cwd: std::env::temp_dir(),
+            model: None,
+            effort: Effort::Off,
+            hand_holding: HandHolding::Auto,
+            plan: false,
+            read_only: false,
+            resume: None,
+            resume_at: None,
+            fork: false,
+            recap: None,
+            fast: None,
+            mcp_servers: vec![],
+            instructions: None,
+            read_dirs: vec![],
+            claude_extra_tools: false,
+            script: false,
+            transcript: None,
+        });
+        assert!(h.reopens.get());
+        let _ = h.commands.try_send(Command::Shutdown);
     }
 
     #[test]
