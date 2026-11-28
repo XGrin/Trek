@@ -1486,8 +1486,28 @@ async fn browser(
                         state["can_back"] == true,
                         "browser expect: Back goes nowhere ({url})"
                     ),
+                    // `scripts:<n>-`: no tab's view (popups included) holds more than n user
+                    // scripts, so nothing piles up from page to page (macOS: `webkit::content_report`).
+                    ("scripts", n) => {
+                        let most: u64 = n.trim_end_matches('-').parse()?;
+                        let tabs = state["all_tabs"].as_array().cloned().unwrap_or_default();
+                        anyhow::ensure!(
+                            tabs.iter().all(|t| t["content"]["scripts"].is_u64()),
+                            "browser expect: no script counts here ({url})"
+                        );
+                        for t in &tabs {
+                            let have = t["content"]["scripts"].as_u64().unwrap_or(0);
+                            anyhow::ensure!(
+                                have <= most,
+                                "browser expect: tab {} ({}) holds {have} scripts, more than {most}: {}",
+                                t["id"],
+                                t["url"],
+                                t["content"]["worlds"]
+                            );
+                        }
+                    }
                     _ => anyhow::bail!(
-                        "browser expect: {want}? (crashed, failed, loaded, why, tabs, waiting, front, back)"
+                        "browser expect: {want}? (crashed, failed, loaded, why, tabs, waiting, front, back, scripts)"
                     ),
                 }
             }

@@ -207,25 +207,23 @@ pub fn navigating(tab: u64, view: &WKWebView, url: &str) {
     };
     let lookup = started.elapsed();
     let controller = unsafe { view.configuration().userContentController() };
-    // The other scripts (wry's, passkeys', the agent's) stay; the last page's of Trek's go. Every
-    // one of Trek's starts with `MARK`, scriptlets included: a script without it stayed, so each
-    // navigation added another copy of the site's scriptlets (some 90 KB a page) until the pile
-    // made each load stall the main thread for seconds and WebKit died sending it to a new web
-    // process. Only the start of each source is looked at, not the whole of it copied out.
+    // The last page's scripts of Trek's go, one by one; every other script on the view stays as
+    // it is. Each of Trek's starts with `MARK`, scriptlets included (only the start of each
+    // source is looked at, not the whole of it copied out).
+    //
+    // This used to take every script off (`removeAllUserScripts`) and put back the ones that
+    // weren't Trek's. An extension's content scripts are on the same controller too, and WebKit
+    // keeps those: the copies Trek put back stayed beside them, so each page doubled the
+    // extension's scripts (uBlock Origin Lite's 17 were 17,408 after ten pages). WebKit sends
+    // every one to each new web process the view's pages get, a script of 16 KB or more as
+    // shared memory of its own, and the kernel refuses a message with more
+    // than 16,383 of those: WebKit then stops the whole app (`WebProcess::CreateWebPage`, sent
+    // as a sign-in went from github.com to accounts.google.com).
     let mark = NSString::from_str(MARK);
-    let others: Vec<Retained<WKUserScript>> = unsafe { controller.userScripts() }
-        .iter()
-        .filter(|s| !unsafe { s.source() }.hasPrefix(&mark))
-        .collect();
-    let had = unsafe { controller.userScripts() }.count() != others.len();
-    if !had && page.is_none() {
+    if !take_mine(&Controller(&controller, mark.clone())) {
+        // A WebKit without a way to take one script off: the last page's stay rather than
+        // touching anyone else's, and this page gets none of its own.
         return;
-    }
-    unsafe {
-        controller.removeAllUserScripts();
-        for s in &others {
-            controller.addUserScript(s);
-        }
     }
     let Some((page, isolated_scriptlets)) = page else {
         with(|s| s.last.remove(&tab));
@@ -291,6 +289,57 @@ pub fn navigating(tab: u64, view: &WKWebView, url: &str) {
             }),
         )
     });
+}
+
+/// What `navigating` needs of a view's content controller: its scripts, which of them are
+/// Trek's, and taking chosen ones off. A trait so the tests can stand in for WebKit's.
+trait Scripts {
+    type Script;
+    fn scripts(&self) -> Vec<Self::Script>;
+    fn is_mine(&self, script: &Self::Script) -> bool;
+    /// Take `scripts` off (each of them, wherever it is), and nothing else; `false` if this
+    /// controller can't take one script off.
+    fn remove(&self, scripts: &[Self::Script]) -> bool;
+}
+
+/// Take the last page's scripts of Trek's off, leaving everyone else's (wry's, passkeys',
+/// the agent's, an extension's) exactly as they are. Whether Trek's are gone.
+fn take_mine<C: Scripts>(c: &C) -> bool {
+    let mine: Vec<C::Script> = c.scripts().into_iter().filter(|s| c.is_mine(s)).collect();
+    mine.is_empty() || c.remove(&mine)
+}
+
+/// A view's WebKit content controller, and the mark Trek's scripts start with.
+struct Controller<'a>(&'a WKUserContentController, Retained<NSString>);
+
+impl Scripts for Controller<'_> {
+    type Script = Retained<WKUserScript>;
+
+    fn scripts(&self) -> Vec<Self::Script> {
+        // SAFETY: main thread (`navigating`'s); a live controller.
+        unsafe { self.0.userScripts() }.iter().collect()
+    }
+
+    fn is_mine(&self, script: &Self::Script) -> bool {
+        // SAFETY: as above. Only the start of the source is looked at.
+        unsafe { script.source() }.hasPrefix(&self.1)
+    }
+
+    /// The public API only takes every script off; WebKit's own `_removeUserScript:` (in every
+    /// WebKit since macOS 10.13) takes one.
+    fn remove(&self, scripts: &[Self::Script]) -> bool {
+        let sel = objc2::sel!(_removeUserScript:);
+        // SAFETY: as above; the controller is asked first whether it has the method.
+        let can: bool = unsafe { msg_send![self.0, respondsToSelector: sel] };
+        if !can {
+            return false;
+        }
+        for s in scripts {
+            // SAFETY: as above; the script is one the controller holds.
+            let _: () = unsafe { msg_send![self.0, _removeUserScript: &**s] };
+        }
+        true
+    }
 }
 
 /// `source` as one of Trek's page scripts: it starts with `MARK`, which is how `navigating` knows
@@ -465,4 +514,115 @@ pub fn evaluate(script: String) -> async_channel::Receiver<Result<String, String
         view.evaluateJavaScript_completionHandler(&NSString::from_str(&script), Some(&done));
     }
     rx
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Scripts, take_mine};
+    use std::cell::RefCell;
+
+    /// Who put a script on the controller.
+    #[derive(Clone, Copy, PartialEq, Debug)]
+    enum Owner {
+        Trek,
+        Wry,
+        /// An extension's content scripts, which WebKit keeps on the controller (as measured on
+        /// macOS 27's WebKit: `removeAllUserScripts` left uBlock Origin Lite's in place).
+        Extension,
+    }
+
+    /// A content controller as WebKit's behaves for these: scripts in order, one taken off at a
+    /// time, and `remove_all`, which takes off everything but an extension's.
+    #[derive(Default)]
+    struct WebKit(RefCell<Vec<Owner>>, bool);
+
+    impl WebKit {
+        fn with(extension: usize, can_remove_one: bool) -> Self {
+            let mut v = vec![Owner::Wry, Owner::Wry];
+            v.extend(std::iter::repeat_n(Owner::Extension, extension));
+            WebKit(RefCell::new(v), can_remove_one)
+        }
+        fn count(&self, o: Owner) -> usize {
+            self.0.borrow().iter().filter(|s| **s == o).count()
+        }
+        fn add(&self, o: Owner) {
+            self.0.borrow_mut().push(o);
+        }
+        /// A page of Trek's: its scriptlets, its isolated scriptlets and the cosmetic script.
+        fn page(&self) {
+            for _ in 0..3 {
+                self.add(Owner::Trek);
+            }
+        }
+    }
+
+    impl Scripts for WebKit {
+        type Script = usize;
+        fn scripts(&self) -> Vec<usize> {
+            (0..self.0.borrow().len()).collect()
+        }
+        fn is_mine(&self, s: &usize) -> bool {
+            self.0.borrow()[*s] == Owner::Trek
+        }
+        fn remove(&self, scripts: &[usize]) -> bool {
+            if !self.1 {
+                return false;
+            }
+            let mut v = self.0.borrow_mut();
+            let mut i = 0;
+            v.retain(|_| {
+                i += 1;
+                !scripts.contains(&(i - 1))
+            });
+            true
+        }
+    }
+
+    #[test]
+    fn each_page_swaps_treks_scripts_and_leaves_an_extensions_alone() {
+        let wk = WebKit::with(17, true);
+        for _ in 0..20 {
+            assert!(take_mine(&wk));
+            wk.page();
+            assert_eq!(
+                wk.count(Owner::Extension),
+                17,
+                "an extension's scripts piled up"
+            );
+            assert_eq!(wk.count(Owner::Wry), 2);
+            assert_eq!(wk.count(Owner::Trek), 3, "Trek's own piled up");
+        }
+    }
+
+    #[test]
+    fn without_a_way_to_take_one_off_nobody_elses_scripts_move() {
+        let wk = WebKit::with(17, false);
+        wk.page();
+        for _ in 0..5 {
+            assert!(!take_mine(&wk), "the page should get none of Trek's then");
+        }
+        assert_eq!((wk.count(Owner::Extension), wk.count(Owner::Trek)), (17, 3));
+    }
+
+    /// What Trek did up to 0.4.70, against the same controller: everything off, then every
+    /// script that wasn't Trek's put back. The extension's stayed, so the copies doubled them
+    /// on each page: the pile that ended in WebKit stopping the app (`page.rs`, `navigating`).
+    #[test]
+    fn the_old_swap_doubled_an_extensions_scripts_on_each_page() {
+        let wk = WebKit::with(17, true);
+        for _ in 0..3 {
+            let others: Vec<Owner> =
+                wk.0.borrow()
+                    .iter()
+                    .copied()
+                    .filter(|o| *o != Owner::Trek)
+                    .collect();
+            wk.0.borrow_mut().retain(|o| *o == Owner::Extension);
+            for o in others {
+                wk.add(o);
+            }
+            wk.page();
+        }
+        assert_eq!(wk.count(Owner::Extension), 17 * 8);
+    }
 }
