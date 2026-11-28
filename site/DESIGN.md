@@ -68,6 +68,11 @@ typography:
     fontSize: "13px"
     fontWeight: 400
     lineHeight: "16px"
+  code:
+    fontFamily: "JetBrains Mono, ui-monospace, monospace"
+    fontSize: "13.5px"
+    fontWeight: 400
+    lineHeight: 1.6
 rounded:
   tag: "5px"
   focus: "8px"
@@ -144,7 +149,7 @@ over the field at its densest.
 
 Bricolage Grotesque for headlines (680 for the first screen, 650 elsewhere), the wordmark and the
 group names; Hanken Grotesk for everything else; JetBrains Mono, a Latin subset, for the character
-field alone. No italics, no bold lead-ins, no two-tone headlines, no label above a heading, no colon
+field and for code in the reading pages (privacy, terms, the blog's commands). No italics, no bold lead-ins, no two-tone headlines, no label above a heading, no colon
 or semicolon in display copy.
 
 ## Layout

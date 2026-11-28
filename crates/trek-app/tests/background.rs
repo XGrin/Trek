@@ -558,7 +558,7 @@ fn a_parent_asking_the_user_hears_its_sub_agent_once_answered() {
 }
 
 #[test]
-fn a_parent_whose_session_was_reaped_still_wakes() {
+fn a_parent_keeps_its_session_while_its_sub_agent_works() {
     run(async |cx| {
         let trek = open(cx);
         let id = trek.send(cx, "mock:delegate mock:long 8s");
@@ -567,7 +567,7 @@ fn a_parent_whose_session_was_reaped_still_wakes() {
             ws.live[&p].turn_started.is_none()
         })
         .await;
-        // Off screen and idle a while: its session is let go while its sub-agent works.
+        // Off screen and idle a while: its sub-agent's report will wake it, so it stays.
         trek.update(cx, |ws, cx| {
             ws.navigate(
                 Route::Draft {
@@ -578,16 +578,19 @@ fn a_parent_whose_session_was_reaped_still_wakes() {
         });
         let later = cx.executor().now() + std::time::Duration::from_secs(20 * 60);
         trek.update(cx, |ws, _| ws.reap_idle_sessions(later));
-        let p = id.clone();
-        trek.wait(cx, "the parent's session to end", move |ws| {
-            ws.live[&p].commands.is_none()
-        })
-        .await;
         assert!(
-            trek.read(cx, |ws, _| ws.waiting(&id)),
-            "still waiting, with no session"
+            trek.read(cx, |ws, _| ws.live[&id].commands.is_some()),
+            "kept while its sub-agent works"
         );
-        // The report starts it again.
+        assert_eq!(
+            trek.read(cx, |ws, _| trek_app::idle_sessions::keep(
+                &ws.quiet(&id),
+                later
+            )),
+            Some(trek_app::idle_sessions::Keep::Delegated)
+        );
+        assert!(trek.read(cx, |ws, _| ws.waiting(&id)));
+        // The report wakes it.
         wait_woken(&trek, cx, &id).await;
         trek.wait_done(cx, &id, RunState::Idle).await;
         assert!(
@@ -596,6 +599,10 @@ fn a_parent_whose_session_was_reaped_still_wakes() {
             "{}",
             trek.answers(cx, &id)
         );
+        // With nothing out for it any more, it goes once idle.
+        let done = cx.executor().now() + trek_app::idle_sessions::IDLE_SESSION;
+        trek.update(cx, |ws, _| ws.reap_idle_sessions(done));
+        assert!(trek.read(cx, |ws, _| ws.live[&id].commands.is_none()));
     });
 }
 

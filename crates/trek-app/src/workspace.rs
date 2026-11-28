@@ -370,6 +370,15 @@ pub struct LiveThread {
     woke_alert: Option<Instant>,
     /// Last prompt or agent event (idle sessions are shut down; they resume on the next message).
     pub last_active: Option<Instant>,
+    /// Whether its session can be ended while idle and opened again (`trek_agents::Reopens`).
+    reopens: trek_agents::Reopens,
+    /// Its session was ended for being idle (`reap_idle_sessions`): the next one opens the same
+    /// conversation again, and nothing it says as it starts that the thread has shown is shown
+    /// twice.
+    pub reaped: bool,
+    /// Its session is one started again after `reaped`: the notes an agent gives as a session
+    /// starts (an MCP server left out, say) are in the transcript already.
+    revived: bool,
     /// The latest point the agent's session can be taken back to (`AgentEvent::Mark`); saved to
     /// the thread as turns end (`Thread::native_at`).
     pub mark: Option<String>,
@@ -705,13 +714,7 @@ pub enum ForkAt {
 /// most such checkpoints (docs/PERFORMANCE.md).
 pub const CHECKPOINT_WAIT: Duration = Duration::from_millis(100);
 
-/// How many idle agent sessions, the ones used last, are kept for `RECENT_IDLE_MINUTES`; the
-/// rest go after `OTHER_IDLE_MINUTES` (`Workspace::reap_idle_sessions`). Each is a process of
-/// 120 to 250 MB with its MCP servers, and a thread whose session went resumes it on its next
-/// message (about a quarter of a second to start it again).
-pub const RECENT_IDLE_SESSIONS: usize = 3;
-pub const RECENT_IDLE_MINUTES: u64 = 15;
-pub const OTHER_IDLE_MINUTES: u64 = 5;
+pub use crate::idle_sessions::IDLE_SESSION;
 
 /// Said under calls an earlier run left going in the background when Trek quit.
 pub const ORPHANS_ENDED: &str = "Work left running in the background stopped when Trek closed";
@@ -6083,6 +6086,11 @@ impl Workspace {
             None if self.interrupted.contains_key(id) => {
                 (thread.native_id.clone(), None, false, recap())
             }
+            // Its session was ended for being idle: it opens again, with a recap to fall back on
+            // should the agent have lost it meanwhile.
+            None if self.live.get(id).is_some_and(|l| l.reaped) => {
+                (thread.native_id.clone(), None, false, recap())
+            }
             None => (thread.native_id.clone(), None, false, None),
         };
         let (mcp_servers, ipc) = self.session_mcp(&thread.agent, Some(id));
@@ -6147,10 +6155,16 @@ impl Workspace {
         let live = self.live.entry(id.to_string()).or_default();
         live.commands = Some(handle.commands);
         live.stderr = Some(handle.log);
+        live.reopens = handle.reopens;
         live.relaunch = false;
         live.last_active = Some(cx.background_executor().now());
-        // A new process says how it's billed again (the login may have changed since).
-        live.billing = None;
+        // A new process says how it's billed again (the login may have changed since). One
+        // opened again after an idle stop keeps what it had until it says: nothing on screen
+        // changes for that.
+        live.revived = std::mem::take(&mut live.reaped);
+        if !live.revived {
+            live.billing = None;
+        }
         live.session_gen += 1;
         let session = live.session_gen;
         let events = handle.events;
@@ -6246,11 +6260,10 @@ impl Workspace {
         {
             return;
         }
-        if self
-            .warm
-            .as_ref()
-            .is_some_and(|(k, _, _)| *k == self.draft_key_with(&p, &cwd))
-        {
+        let key = self.draft_key_with(&p, &cwd);
+        if let Some((_, _, at)) = self.warm.as_mut().filter(|(k, _, _)| *k == key) {
+            // Still typing: it isn't idle (`reap_idle_sessions`).
+            *at = cx.background_executor().now();
             return;
         }
         let (mcp_servers, ipc) = self.session_mcp(&p.agent, None);
@@ -6317,13 +6330,28 @@ impl Workspace {
         }
     }
 
-    /// Start an existing thread's session ahead of its next message (direct providers have no process to start).
+    /// Start an existing thread's session ahead of its next message (direct providers have no
+    /// process to start; the mock plays an agent that has), one ended for being idle included.
+    /// One already running isn't idle while its next message is being typed
+    /// (`reap_idle_sessions`).
     fn warm_thread(&mut self, id: &str, cx: &mut Context<Self>) {
-        let direct = self
-            .thread(id)
-            .is_some_and(|t| matches!(t.agent, AgentId::Direct(_)));
-        if !direct {
-            self.ensure_session(id, cx);
+        // The mock plays an agent with a process only as far as idle stops go: it's kept, or
+        // started again after one, and otherwise starts with the message (as its tests expect).
+        let direct = self.thread(id).is_some_and(|t| match &t.agent {
+            AgentId::Direct(p) if catalog::is_mock(p) => self
+                .live
+                .get(id)
+                .is_none_or(|l| l.commands.is_none() && !l.reaped),
+            AgentId::Direct(_) => true,
+            _ => false,
+        });
+        if direct {
+            return;
+        }
+        let now = cx.background_executor().now();
+        match self.live.get_mut(id).filter(|l| l.commands.is_some()) {
+            Some(live) => live.last_active = Some(now),
+            None => self.ensure_session(id, cx),
         }
     }
 
@@ -6348,6 +6376,24 @@ impl Workspace {
     }
 
     fn apply_agent_events(&mut self, id: &str, events: Vec<AgentEvent>, cx: &mut Context<Self>) {
+        // A session ended for being idle (`reap_idle_sessions`) has nothing to say to its thread:
+        // its exit, or a complaint about being stopped, only lets its orchestration key go. No
+        // row, no redraw: nothing on screen changes.
+        if self
+            .live
+            .get(id)
+            .is_some_and(|l| l.reaped && l.commands.is_none() && l.turn_started.is_none())
+        {
+            for e in &events {
+                if let AgentEvent::Error(e) = e {
+                    tracing::info!("idle session of thread {id} said as it ended: {e}");
+                }
+            }
+            if events.iter().any(|e| matches!(e, AgentEvent::Exited)) {
+                self.retire_ipc_session(id);
+            }
+            return;
+        }
         // An advising sub-agent's requests are declined before anyone sees them, and an asking
         // chat's requests to change things.
         let events = self.screen_advice(id, events);
@@ -6653,6 +6699,15 @@ impl Workspace {
                         efforts: offered,
                         effort,
                     } => efforts = Some((model, offered, effort)),
+                    // A session opened again after an idle stop says what it said as it first
+                    // started (an MCP server it left out): the transcript has it already. Until
+                    // its first turn is over: a message can be what opens it.
+                    AgentEvent::Notice(text)
+                        if live.revived
+                            && live
+                                .items
+                                .iter()
+                                .any(|i| matches!(i, Item::Notice { text: t } if *t == text)) => {}
                     AgentEvent::Notice(text) => {
                         live.streaming = None;
                         live.items.push(Item::Notice { text });
@@ -6900,6 +6955,7 @@ impl Workspace {
                     } => used.push((model, tokens, cost)),
                     AgentEvent::Billing(b) => live.billing = Some(b),
                     AgentEvent::TurnComplete { error } => {
+                        live.revived = false;
                         // Asked to stop, an agent may put it its own way ("exit status 130"): the
                         // user stopped it, and nothing failed.
                         let error = error.map(|e| {
@@ -9967,8 +10023,6 @@ impl Workspace {
                 let alive = this.update(cx, |this, cx| {
                     let now = now_ms();
                     this.tidy_inbox(now, cx);
-                    // Agent processes idle for a while are shut down (150–250 MB each); they resume on the next message.
-                    this.reap_idle_sessions(cx.background_executor().now());
                     // And the pictures of threads no longer shown, and text shaped for frames
                     // that never came (a window that stopped drawing).
                     crate::pictures::forget_idle(cx);
@@ -9985,6 +10039,24 @@ impl Workspace {
                     this.save_unsent_if_changed();
                     this.remind_verification(now, cx);
                     // No redraw otherwise: the views that show times keep their own clocks.
+                });
+                if alive.is_err() {
+                    break;
+                }
+            }
+        });
+        self.keep(task);
+        // Idle threads' agent processes go within `REAP_EVERY` of being quiet `IDLE_SESSION`.
+        let task = cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(crate::idle_sessions::REAP_EVERY)
+                    .await;
+                if housekeeping_held() {
+                    continue;
+                }
+                let alive = this.update(cx, |this, cx| {
+                    this.reap_idle_sessions(cx.background_executor().now())
                 });
                 if alive.is_err() {
                     break;
@@ -10119,58 +10191,64 @@ impl Workspace {
         .detach();
     }
 
-    /// Shut down agent processes (120–250 MB each) that nothing waits on: the
-    /// `RECENT_IDLE_SESSIONS` used last after `RECENT_IDLE_MINUTES` idle, the others after
-    /// `OTHER_IDLE_MINUTES`, and the pre-warmed draft session after 10. A thread on screen keeps
-    /// its own. A thread's next message starts its session again, resuming the agent's
-    /// conversation. `now` is the executor's clock (a test's own).
+    /// Shut down the agent processes (120–250 MB each, with their MCP servers) of threads quiet
+    /// for `IDLE_SESSION` that nothing waits on (`idle_sessions::keep`), on screen or not, and the
+    /// pre-warmed draft session after as long. A thread's next message, or the user starting to
+    /// type one, starts its session again on the same conversation. `now` is the executor's
+    /// clock (a test's own).
     pub fn reap_idle_sessions(&mut self, now: Instant) {
-        let idle_for = |at: Option<Instant>, limit: u64| {
-            at.is_none_or(|t| now.saturating_duration_since(t) > Duration::from_secs(limit * 60))
-        };
-        let shown: Vec<String> = self
+        let idle: Vec<String> = self
             .live
             .keys()
-            .filter(|id| self.on_screen(id))
+            .filter(|id| crate::idle_sessions::keep(&self.quiet(id), now).is_none())
             .cloned()
             .collect();
-        // Not while it runs anything in the background: the session takes that with it.
-        let quiet = |live: &LiveThread| {
-            live.commands.is_some()
-                && live.turn_started.is_none()
-                && live.background.is_empty()
-                && live.permissions.is_empty()
-        };
-        let mut idle: Vec<(Option<Instant>, String)> = self
-            .live
-            .iter()
-            .filter(|(_, live)| quiet(live))
-            .map(|(id, live)| (live.last_active, id.clone()))
-            .collect();
-        // Used last first (a session never used counts as the oldest).
-        idle.sort_by(|a, b| b.0.cmp(&a.0));
-        for (rank, (at, id)) in idle.into_iter().enumerate() {
-            let limit = if rank < RECENT_IDLE_SESSIONS {
-                RECENT_IDLE_MINUTES
-            } else {
-                OTHER_IDLE_MINUTES
-            };
-            if !idle_for(at, limit) || shown.contains(&id) {
+        for id in idle {
+            let Some(live) = self.live.get_mut(&id) else {
                 continue;
-            }
-            if let Some(tx) = self.live.get_mut(&id).and_then(|l| l.commands.take()) {
+            };
+            if let Some(tx) = live.commands.take() {
+                tracing::info!(
+                    "idle session of thread {id} ended; it opens again on the next message"
+                );
+                live.reaped = true;
                 let _ = tx.try_send(Command::Shutdown);
             }
         }
         if self
             .warm
             .as_ref()
-            .is_some_and(|(_, _, at)| idle_for(Some(*at), 10))
+            .is_some_and(|(_, _, at)| now.saturating_duration_since(*at) >= IDLE_SESSION)
         {
             self.warm = None;
             if let (Some(key), Some(ipc)) = (self.warm_ipc.take(), &self.ipc) {
                 ipc.close_session(&key);
             }
+        }
+    }
+
+    /// What `id`'s session is doing, as far as ending it for being idle goes.
+    pub fn quiet(&self, id: &str) -> crate::idle_sessions::Quiet {
+        let Some(live) = self.live.get(id) else {
+            return Default::default();
+        };
+        crate::idle_sessions::Quiet {
+            // A thread on another machine has its session there.
+            session: live.commands.is_some() && !crate::machines::is_remote(id),
+            turn: live.turn_started.is_some(),
+            background: !live.background.is_empty(),
+            sub_agents: live.tasks.iter().any(|t| t.done.is_none()),
+            asking: !live.permissions.is_empty(),
+            delegated: !self.waiting_on(id).is_empty()
+                || !self.running_children(id).is_empty()
+                || self.wakes.get(id).is_some_and(|w| !w.is_empty()),
+            held: !live.held.is_empty()
+                || !live.queued.is_empty()
+                || live.git_busy
+                || live.loading
+                || live.preparing,
+            reopens: live.reopens.get(),
+            last_active: live.last_active,
         }
     }
 
@@ -11905,6 +11983,7 @@ fn start_session(
         commands,
         events,
         log: Default::default(),
+        reopens: Default::default(),
     }
 }
 

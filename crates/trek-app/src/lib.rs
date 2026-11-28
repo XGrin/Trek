@@ -30,6 +30,7 @@ pub use trek_assets::file_icon;
 pub use trek_assets::fonts;
 pub use trek_format as format;
 pub mod ide;
+pub mod idle_sessions;
 pub mod image_preview;
 pub use trek_integrations as integrations;
 pub use trek_ipc_ui as ipc;

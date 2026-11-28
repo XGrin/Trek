@@ -139,6 +139,11 @@ pub use trek_core::catalog::MOCK_PROVIDER as PROVIDER;
 /// The mock's model that can't resume a session partway (see `crate::resumes_partway`).
 pub const RECAP_MODEL: &str = "mock-recap";
 
+/// The mock's model that says `START_NOTICE` as every session of it starts, as real agents note
+/// what they left out (an MCP server they can't start).
+pub const NOTICE_MODEL: &str = "mock-notice";
+pub const START_NOTICE: &str = "Mock left out an MCP server it can't start.";
+
 /// Every mock session's history, by session id: each message with the mark of the turn it
 /// belongs to, oldest first. The mock's stand-in for an agent's session files.
 static HISTORY: LazyLock<Mutex<HashMap<String, Vec<(String, String)>>>> =
@@ -1162,6 +1167,9 @@ pub async fn run(
     }
     if let Some(at) = resumed_at {
         let _ = s.emit(AgentEvent::Mark(at)).await;
+    }
+    if s.model == NOTICE_MODEL {
+        let _ = s.emit(AgentEvent::Notice(START_NOTICE.into())).await;
     }
     // Nothing leaves the Mac, so nothing is billed.
     let _ = s.emit(AgentEvent::Billing(Billing::Local)).await;
