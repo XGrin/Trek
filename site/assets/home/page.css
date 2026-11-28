@@ -32,7 +32,7 @@
 .doc li::marker { color: var(--ink-2); }
 .doc a:not(.btn) { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; }
 .doc a:not(.btn):hover { text-decoration-color: currentColor; }
-.doc code { font: 400 0.88em/1 "JetBrains Mono", ui-monospace, monospace; padding: 2px 5px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.doc code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.88em; font-weight: 400; line-height: 1; padding: 2px 5px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .doc strong { font-weight: 600; }
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .doc table { width: 100%; border-collapse: collapse; font-size: 15.5px; line-height: 1.5; }
@@ -52,7 +52,7 @@
 .posts time, .post-date { display: block; font-size: 15px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .posts time { margin-top: 12px; }
 .post-date { margin-top: 18px; }
-.doc pre { margin: 0 0 18px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; background: color-mix(in srgb, var(--ink) 6%, transparent); font: 400 13.5px/1.6 "JetBrains Mono", ui-monospace, monospace; tab-size: 2; }
+.doc pre { margin: 0 0 18px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 14px; background: color-mix(in srgb, var(--ink) 6%, transparent); font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 13.5px; font-weight: 400; line-height: 1.6; tab-size: 2; }
 .doc pre code { padding: 0; border-radius: 0; background: none; font: inherit; }
 .post-end { margin-top: 48px; padding-top: 26px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .post-end p { width: 100%; margin: 0 0 6px; }
