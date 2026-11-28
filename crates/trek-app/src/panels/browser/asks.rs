@@ -243,6 +243,12 @@ pub fn link_kind(url: &str) -> LinkKind {
     }
 }
 
+/// Failures Trek itself stops a load for (`webkit.rs`), in `load_failure`'s terms.
+pub const TREK_DOMAIN: &str = "TrekBrowser";
+/// The tab's view holds more scripts and style sheets than WebKit can send a new web process
+/// (`webkit::content_ports`).
+pub const TOO_MUCH_CONTENT: i64 = 1;
+
 /// What the error page says when a load fails, in Trek's words: a heading and why. `None` for
 /// the failures that aren't (a load the user stopped or another one replaced, one that became a
 /// download or went to another app).
@@ -372,6 +378,10 @@ pub fn load_failure(domain: &str, code: i64, url: &str) -> Option<(&'static str,
         ("WebKitErrorDomain", 103) => (
             OPEN,
             "The browser doesn’t allow this address, so it can’t be opened here.".into(),
+        ),
+        (TREK_DOMAIN, TOO_MUCH_CONTENT) => (
+            OPEN,
+            "This tab collected more page scripts than the browser can hand to a new page. Close the tab and open the page in a new one.".into(),
         ),
         ("WebKitErrorDomain", 104) => (
             OPEN,
@@ -621,6 +631,15 @@ mod tests {
         assert!(why.contains("doesn’t allow this address"), "{why}");
         let (_, why) = load_failure("WebKitErrorDomain", 104, "https://ads.example/").unwrap();
         assert!(why.contains("tracker blocker"), "{why}");
+        // Trek's own stop, for a tab whose scripts WebKit can no longer hand to a new page.
+        let (title, why) = load_failure(
+            TREK_DOMAIN,
+            TOO_MUCH_CONTENT,
+            "https://accounts.google.com/",
+        )
+        .unwrap();
+        assert_eq!(title, "Can’t open this page");
+        assert!(why.contains("new one"), "{why}");
     }
 
     #[test]

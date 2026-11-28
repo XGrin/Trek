@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Hop</title>
+<!-- A stop on a sign-in popup's way to the identity provider: it goes on to `next` (another
+     site's page), as a sign-in redirects across sites. Each hop to another site is a new web
+     process for the popup's view (popup_flow_check.py). -->
+<p>On the way…</p>
+<script>
+  const next = new URLSearchParams(location.search).get('next');
+  if (next) setTimeout(() => location.replace(next), 150);
+</script>

@@ -31,6 +31,22 @@
     }, 200);
     return !!popup;
   }
+  // The owner's GitHub → Google sign-in, in shape: the popup crosses sites twice (localhost,
+  // 127.0.0.1, localhost) before the identity provider's page, which posts its form back.
+  function signInHopping() {
+    const here = location.origin, there = here.replace('127.0.0.1', 'localhost');
+    const idp = there + '/idp.html?origin=' + encodeURIComponent(here);
+    const back = here + '/hop.html?next=' + encodeURIComponent(idp);
+    const url = there + '/hop.html?next=' + encodeURIComponent(back);
+    window.__check.credential = null;
+    window.__check.closed = null;
+    popup = window.open(url, 'g_auth_popup', 'width=500,height=600');
+    window.__check.popup = !!popup;
+    const watch = setInterval(() => {
+      if (popup && popup.closed) { window.__check.closed = true; clearInterval(watch); show(); }
+    }, 200);
+    return !!popup;
+  }
   window.addEventListener('message', (e) => {
     if (!e.data || e.data.type !== 'credential') return;
     window.__check.credential = e.data.credential;

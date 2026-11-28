@@ -235,15 +235,16 @@ def run():
     note = wait("notifications", lambda: js("window.__check.notifications"))
     check("notifications are denied quietly", note == "denied" and not state()["asks"], note)
 
-    # The download lands in the real ~/Downloads (WebKit's, as wry sets it): removed again here.
-    path = os.path.expanduser("~/Downloads/trek-download-check.txt")
+    # An isolated run keeps what it downloads in its own data folder (`build_view`), not in the
+    # user's Downloads.
+    path = os.path.join(json.loads(dev("status"))["data_dir"], "downloads", "trek-download-check.txt")
     if os.path.exists(path):
         os.remove(path)
     js("setTimeout(() => location.href = '/download', 0), true")
     time.sleep(2.5)
     s = state()
     check("a redirect to a download leaves the page as it was", s["url"].endswith("/tabs.html") and not s["failed"], (s["url"], s["failed"]))
-    check("…and the file is in Downloads", os.path.exists(path), path)
+    check("…and the file is in the run's downloads", os.path.exists(path), path)
     if os.path.exists(path):
         os.remove(path)
 

@@ -4974,6 +4974,13 @@ impl BrowserPanel {
             }
             #[cfg(target_os = "macos")]
             "passkey-uv" => trek_passkeys::set_stand_in(arg != "deny"),
+            // `port-budget <n>|off`: how many large scripts and style sheets a view may hold
+            // before its loads are stopped (`webkit::content_ports`), so a check can reach it.
+            #[cfg(target_os = "macos")]
+            "port-budget" => webkit::PORT_BUDGET_FOR_CHECKS.store(
+                arg.trim().parse().unwrap_or(0),
+                std::sync::atomic::Ordering::Relaxed,
+            ),
             // `passkeys on|off`: the setting, for tabs opened from now on.
             #[cfg(target_os = "macos")]
             "passkeys" => {
@@ -5030,7 +5037,7 @@ impl BrowserPanel {
                 self.block_selector(tab, &site, arg, cx);
             }
             _ => anyhow::bail!(
-                "browser: unknown command {cmd:?} (go <address>|back|forward|reload|focus|unfocus|press <keys>|eval <js>|state|snap <name>|ask yes|no|text <words>|passkey yes [n]|no|offer|passkey-uv allow|deny|passkey-delete <site>|passkeys on|off|tab <id>|adblock-import <path>|adblock on|off|adblock-allow|blocker on|off|blocker-refresh|blocker-hide <selector>|ext-page|ext-install <folder, file or id>|ext-list|ext-on|ext-off|ext-remove <id or name>|ext-allow|ext-deny|ext-options <id or name>|ext-popup <js>)"
+                "browser: unknown command {cmd:?} (go <address>|back|forward|reload|focus|unfocus|press <keys>|eval <js>|state|snap <name>|ask yes|no|text <words>|passkey yes [n]|no|offer|passkey-uv allow|deny|passkey-delete <site>|port-budget <n>|off|passkeys on|off|tab <id>|adblock-import <path>|adblock on|off|adblock-allow|blocker on|off|blocker-refresh|blocker-hide <selector>|ext-page|ext-install <folder, file or id>|ext-list|ext-on|ext-off|ext-remove <id or name>|ext-allow|ext-deny|ext-options <id or name>|ext-popup <js>)"
             ),
         }
         Ok(())
@@ -5145,13 +5152,22 @@ impl BrowserPanel {
             "focus": shots_focus(window),
             "active": self.active,
             // Every tab, with the one whose page opened it (a popup) and the sheet size it asked for.
-            "all_tabs": self.tabs.iter().map(|t| serde_json::json!({
-                "id": t.id,
-                "url": t.page.url,
-                "label": t.page.label(),
-                "opener": t.opener,
-                "sheet": t.sheet.map(|(w, h)| [w, h]),
-            })).collect::<Vec<_>>(),
+            "all_tabs": self.tabs.iter().map(|t| {
+                #[allow(unused_mut)]
+                let mut v = serde_json::json!({
+                    "id": t.id,
+                    "url": t.page.url,
+                    "label": t.page.label(),
+                    "opener": t.opener,
+                    "sheet": t.sheet.map(|(w, h)| [w, h]),
+                });
+                // What its view's content controller sends each new web process of its pages.
+                #[cfg(target_os = "macos")]
+                {
+                    v["content"] = webkit::content_report(t.view.read(cx).raw());
+                }
+                v
+            }).collect::<Vec<_>>(),
             // Tabs kept from the last launch not shown yet, and the strip's order of every tab.
             "waiting": self.waiting.iter().map(|w| serde_json::json!({
                 "id": w.id,

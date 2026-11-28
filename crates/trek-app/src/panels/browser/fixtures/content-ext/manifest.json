@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Trek content script check",
+  "version": "1.0",
+  "description": "Content scripts of 16 KB and more, in the page's world and the extension's, as an ad blocker's are (popup_flow_check.py counts them on each view).",
+  "content_scripts": [
+    { "matches": ["<all_urls>"], "js": ["isolated.js"], "run_at": "document_start", "all_frames": true },
+    { "matches": ["<all_urls>"], "js": ["main.js"], "run_at": "document_start", "world": "MAIN" }
+  ]
+}

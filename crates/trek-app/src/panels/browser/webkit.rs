@@ -152,6 +152,62 @@ fn view_loads(url: &str, mtm: MainThreadMarker) -> bool {
         })
 }
 
+/// How many of the Mach ports a message may carry (`IPC_KMSG_MAX_OOL_PORT_COUNT`, 16,383) a
+/// view's content may take before its loads are stopped: room is left for its content rule
+/// lists and the rest of what WebKit sends with it.
+const PORT_BUDGET: usize = 12_000;
+
+/// The budget a check set (`browser port-budget <n>`, shots builds), 0 for `PORT_BUDGET`.
+#[cfg(feature = "shots")]
+pub static PORT_BUDGET_FOR_CHECKS: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+
+fn port_budget() -> usize {
+    #[cfg(feature = "shots")]
+    {
+        let set = PORT_BUDGET_FOR_CHECKS.load(Ordering::Relaxed);
+        if set > 0 {
+            return set;
+        }
+    }
+    PORT_BUDGET
+}
+
+/// How many shared-memory handles (one Mach port each) WebKit sends with view `webview`'s
+/// content to each new web process its pages get (`WebProcess::CreateWebPage`: a new tab, a
+/// popup, a cross-site process swap): every user script and style sheet of 16 KB or more
+/// (`IPC::TransferString`). The kernel refuses a message with more than 16,383 ports, whatever
+/// its size, and WebKit then stops the app from its IPC thread, where nothing of Trek's can
+/// catch it: the only guard is not to send it. Counted from the sources' lengths alone (a
+/// string of UTF-16 units takes two bytes each, so a long one is counted large either way).
+pub fn content_ports(webview: &WKWebView) -> usize {
+    const LARGE: usize = 16384;
+    let large = |s: &NSString| s.length() * 2 >= LARGE;
+    // SAFETY: main thread (the delegate's); a live view. `_userStyleSheets` is WebKit's SPI,
+    // asked for only where the controller answers it.
+    unsafe {
+        let controller = webview.configuration().userContentController();
+        let mut ports = controller
+            .userScripts()
+            .iter()
+            .filter(|s| large(&s.source()))
+            .count();
+        let sel = objc2::sel!(_userStyleSheets);
+        let has_sheets: bool = msg_send![&*controller, respondsToSelector: sel];
+        if has_sheets {
+            let sheets: Retained<objc2_foundation::NSArray<NSObject>> =
+                msg_send![&*controller, _userStyleSheets];
+            for sheet in sheets.iter() {
+                let source: Retained<NSString> = msg_send![&*sheet, source];
+                if large(&source) {
+                    ports += 1;
+                }
+            }
+        }
+        ports
+    }
+}
+
 /// Whether `url` is a form submission to a site other than the page `webview` shows.
 fn foreign_to_page(webview: &WKWebView, url: &str) -> bool {
     let current = unsafe { webview.URL() }
@@ -399,6 +455,27 @@ define_class!(
                 });
                 return;
             }
+            // A view whose content WebKit can no longer hand to a new web process: stopped here,
+            // with Trek's page saying so, rather than letting WebKit stop the whole app as it
+            // sends it (`content_ports`). Trek's own pages (that one among them) aren't stopped.
+            if main && url.starts_with("http") {
+                let ports = content_ports(webview);
+                if ports > port_budget() {
+                    tracing::warn!(
+                        "browser: tab {} holds {ports} large page scripts and style sheets; its load of {} is stopped",
+                        v.tab,
+                        super::host_of(&url).unwrap_or_default()
+                    );
+                    decide.call((POLICY_CANCEL,));
+                    let _ = v.tx.try_send(Msg::LoadFailed {
+                        tab: v.tab,
+                        url,
+                        domain: super::asks::TREK_DOMAIN.into(),
+                        code: super::asks::TOO_MUCH_CONTENT,
+                    });
+                    return;
+                }
+            }
             // While an agent's action that wasn't approved as a submission runs in this tab, a
             // form submission to another site is refused: `agent.js` checks the element again
             // before it acts, but the page's own handlers can still move the form in between.
@@ -581,3 +658,75 @@ pub fn app_for(url: &str) -> Option<String> {
         .to_string();
     Some(name.strip_suffix(".app").unwrap_or(&name).to_string())
 }
+
+/// What view `wv`'s content controller holds, as WebKit sends it to each web process the view's
+/// pages get (`WebProcess::CreateWebPage`, on every new tab, popup and cross-site process swap):
+/// its user scripts and style sheets by content world, their bytes, and how many are large
+/// enough (`IPC::TransferString`'s 16 KB) to go as a shared-memory handle, one Mach port each.
+/// The kernel refuses a message with more than 16,383 ports (`IPC_KMSG_MAX_OOL_PORT_COUNT`),
+/// whatever WebKit does about its size, and WebKit stops the app when that happens.
+#[cfg(feature = "shots")]
+pub fn content_report(wv: &wry::WebView) -> serde_json::Value {
+    use objc2_foundation::NSArray;
+    let view = wv.webview();
+    // SAFETY: main thread (the panel's); a live view. `_userStyleSheets` is WebKit's SPI, asked
+    // for only where the controller answers it.
+    unsafe {
+        let controller = view.configuration().userContentController();
+        let mut worlds: std::collections::BTreeMap<String, (usize, usize, usize)> =
+            Default::default();
+        let (mut count, mut bytes, mut large) = (0usize, 0usize, 0usize);
+        for s in controller.userScripts().iter() {
+            let len = s.source().len();
+            let has_world: bool = msg_send![&*s, respondsToSelector: objc2::sel!(_contentWorld)];
+            let name = if has_world {
+                let world: Retained<objc2_web_kit::WKContentWorld> = msg_send![&*s, _contentWorld];
+                world
+                    .name()
+                    .map(|n| n.to_string())
+                    .unwrap_or_else(|| "page".into())
+            } else {
+                "?".into()
+            };
+            let w = worlds.entry(name).or_default();
+            w.0 += 1;
+            w.1 += len;
+            count += 1;
+            bytes += len;
+            if len >= TRANSFER_AS_MAPPING {
+                w.2 += 1;
+                large += 1;
+            }
+        }
+        let sel = objc2::sel!(_userStyleSheets);
+        let responds: bool = msg_send![&*controller, respondsToSelector: sel];
+        let (mut sheets, mut sheet_bytes, mut sheet_large) = (0usize, 0usize, 0usize);
+        if responds {
+            let list: Retained<NSArray<NSObject>> = msg_send![&*controller, _userStyleSheets];
+            for sheet in list.iter() {
+                let source: Retained<NSString> = msg_send![&*sheet, source];
+                let len = source.len();
+                sheets += 1;
+                sheet_bytes += len;
+                if len >= TRANSFER_AS_MAPPING {
+                    sheet_large += 1;
+                }
+            }
+        }
+        serde_json::json!({
+            "scripts": count,
+            "script_bytes": bytes,
+            "large_scripts": large,
+            "worlds": worlds.iter().map(|(k, (n, b, l))| (k.clone(), serde_json::json!({"scripts": n, "bytes": b, "large": l}))).collect::<serde_json::Map<_, _>>(),
+            "style_sheets": if responds { serde_json::json!(sheets) } else { serde_json::Value::Null },
+            "style_sheet_bytes": sheet_bytes,
+            "large_style_sheets": sheet_large,
+            "ports_from_content": large + sheet_large,
+        })
+    }
+}
+
+/// `IPC::TransferString::transferAsMappingSize`: a string this long or longer goes as shared
+/// memory of its own.
+#[cfg(feature = "shots")]
+const TRANSFER_AS_MAPPING: usize = 16384;
