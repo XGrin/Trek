@@ -445,7 +445,7 @@ pub const ENTRYPOINT: &str = "trek";
 ///   threads (`delegate_task`, `start_thread`) do this where the user sees it, and a workflow's
 ///   progress view (`/workflows`) is the terminal's.
 /// - `ScheduleWakeup`: `/loop` with no interval waking the session later. Trek ends an idle
-///   session after 5 to 15 minutes (`Workspace::reap_idle_sessions`), and its wake-ups with it.
+///   session after 90 s (`trek_app::idle_sessions`), and its wake-ups with it.
 /// - `EnterWorktree`, `ExitWorktree`: moving the session into a worktree of its own. A Trek
 ///   thread has its own worktree when asked, and its changes, checkpoints and links follow the
 ///   thread's folder, which these would leave behind.

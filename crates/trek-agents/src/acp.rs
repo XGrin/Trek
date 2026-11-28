@@ -1432,6 +1432,9 @@ pub async fn run(
     };
     let mut backlog = Vec::new();
     let init = agent.handshake(&fs, &mut backlog).await?;
+    // An agent that can load a session can have its process ended while idle: the next message
+    // loads the conversation again. One that can't keeps its process (`Reopens`).
+    crate::session_reopens(init["agentCapabilities"]["loadSession"] == true);
     let cwd = config.cwd.display().to_string();
     let (mcp, skipped, left_out) = acp_mcp_servers(&config.mcp_servers, &init);
     if !skipped.is_empty() {
@@ -2479,7 +2482,8 @@ mod tests {
     }
 
     /// A resumed session with a recap to fall back on, on an agent that can or can't reopen it:
-    /// the methods it was sent, the prompts, and what the user was told.
+    /// the methods it was sent, the prompts, and what the user was told. Its handle says the
+    /// same as the agent (`Reopens`): an idle one is ended only where it can be opened again.
     fn resume_with_recap(tag: &str, can_load: bool) -> (Vec<String>, Vec<String>, Vec<String>) {
         let dir = std::env::temp_dir().join(format!("trek-acp-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -2508,6 +2512,7 @@ mod tests {
             transcript: None,
         };
         let h = crate::start(config);
+        assert!(!h.reopens.get(), "not known before the agent says");
         let notices = trek_core::runtime().block_on(async {
             h.commands
                 .send(Command::Prompt {
@@ -2531,6 +2536,7 @@ mod tests {
             h.commands.send(Command::Shutdown).await.unwrap();
             notices
         });
+        assert_eq!(h.reopens.get(), can_load, "{tag}");
         let log: Vec<Value> = std::fs::read_to_string(dir.join("acp-log.jsonl"))
             .unwrap()
             .lines()
