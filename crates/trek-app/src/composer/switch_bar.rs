@@ -2,11 +2,11 @@
 //! happen, what goes with it (its size, and the text itself a click away) and the way to stay.
 //! Nothing is committed until the message goes (`workspace::switching`).
 
-use crate::ui::Tip as _;
 use super::{Composer, look};
 use crate::fluent;
 use crate::scale::{radius, text};
 use crate::ui::Pill;
+use crate::ui::Tip as _;
 use crate::workspace::switching::PendingSwitch;
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};

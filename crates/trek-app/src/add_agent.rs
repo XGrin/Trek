@@ -2,11 +2,11 @@
 //! from the ACP Registry, installed in a click, or a command of the user's own. Pay-per-token
 //! model APIs aren't agents to add: the footer points to where their keys go.
 
-use crate::ui::Tip as _;
 use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text};
 use crate::ui;
+use crate::ui::Tip as _;
 use crate::workspace::{AgentInstall, Route, SettingsPage, Workspace, WorkspaceEvent};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};

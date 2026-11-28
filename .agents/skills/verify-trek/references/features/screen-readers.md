@@ -4,7 +4,7 @@
 
 Trek's window is readable by assistive technology. Every control has a role and a name: hand-built clickable elements are buttons named by the words in them, icon-only buttons by their tooltip without the shortcut ("Settings (⌘,)" is read "Settings", with the tooltip as help), and the kit's switches, tabs, menus and dialogs keep their own roles. All visible text is readable. Text runs, labels and markdown paragraphs are labels with their words, and a truncated title is read in full.
 
-A sidebar row is a button read as its state, title and time ("Needs you Fix the login 5m"); the state is only a colour on screen. In the transcript each message is a group named for who sent it ("You", or the agent's name) with its text inside. A tool row is a button with its summary. The composer is a text field named "Message" that VoiceOver can read and edit. Keyboard focus moves to the focused control's node, so VoiceOver says where focus went. A hidden live region in the thread says "<agent> is working" when a turn starts and "<agent> finished" when it ends. A thread you only opened announces nothing.
+A sidebar row is a button read as its state, title and time ("Needs you Fix the login 5m"); the state is only a colour on screen. In the transcript each message is a group named for who sent it ("You", or the agent's name) with its text inside. A tool row is a button with its summary. The composer is a text field named "Message" that VoiceOver can read and edit. Every enabled control is a Tab stop. Trek's hand-built controls are `keyboard_reachable`, and any other clickable element becomes one through `App::set_clickables_keyboard_reachable`, which Trek turns on with the theme's focus ring. A click on such an element doesn't take focus from the composer. Enter and Space press the focused control. Focus moves to the focused control's node, so VoiceOver says where focus went. The window's close, minimize and zoom buttons are named too. A labelled group with one unnamed control in it lends that control its label: a Settings row's switch is read by the row's title. A hidden live region in the thread says "<agent> is working" when a turn starts and "<agent> finished" when it ends. A thread you only opened announces nothing.
 
 Nothing is built until assistive technology asks for the tree (AccessKit's activation callback). With no screen reader, Trek does what it did before: no nodes, and cached views stay cached. While one reads, cached views draw afresh each frame, so their part of the tree is never missing.
 
@@ -25,6 +25,8 @@ swiftc -O axprobe.swift -o axprobe && ./axprobe "$pid"   # {"controls":…,"name
 ```
 
 The terminal app running the probe needs the Accessibility permission. Reading the tree is what activates it, so the first read waits two seconds (`AX_WAIT`).
+
+To find a control that has no name, `trek-dev control a11y-dump tree.json` writes GPUI's own tree into the shot folder (`status` → `runtime_dir`/shot), with the source location of the element that made each node. Run it twice: the first call turns the tree on. Focus is reported to macOS only while the window is key, and the isolated app's never is, so `AXFocusedUIElement` stays on the window. The dump's `gpui_focus` shows where Tab moved it (`control key tab`).
 
 ## Code
 

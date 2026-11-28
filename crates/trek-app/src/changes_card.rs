@@ -5,9 +5,9 @@
 //! header, and a "Show N more" row past the first few. Drawn with the theme's foreground at low
 //! opacities, like the rest of the transcript, so it sits right on Night, Paper and glass alike.
 
-use crate::ui::Tip as _;
 use crate::fluent;
 use crate::scale::{radius, text, to_rems};
+use crate::ui::Tip as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;

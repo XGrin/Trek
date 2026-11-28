@@ -732,7 +732,29 @@ struct MacWindowState {
 }
 
 impl MacWindowState {
+    /// Trek: the window's close, minimize and zoom buttons, named for assistive technology.
+    /// AppKit leaves them without a title or description in a window whose title bar is the
+    /// app's own, so VoiceOver read them as "button".
+    fn name_traffic_lights(&self) {
+        use objc2_foundation::NSString;
+        let Some(buttons) = self.traffic_light_buttons() else {
+            return;
+        };
+        for (button, name) in [
+            (&buttons.close, "Close"),
+            (&buttons.minimize, "Minimize"),
+            (&buttons.zoom, "Zoom"),
+        ] {
+            let name = NSString::from_str(name);
+            // SAFETY: `setAccessibilityLabel:` is NSView's (NSAccessibility), with an NSString.
+            unsafe {
+                let _: () = objc2::msg_send![&**button, setAccessibilityLabel: &*name];
+            }
+        }
+    }
+
     fn move_traffic_light(&mut self) {
+        self.name_traffic_lights();
         if let Some(traffic_light_position) = self.traffic_light_position {
             if self.is_fullscreen() && !self.is_exiting_fullscreen {
                 self.restore_traffic_light();

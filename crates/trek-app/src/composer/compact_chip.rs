@@ -3,10 +3,10 @@
 //! why in its tooltip, one click compacts, and it goes once used or dismissed. It stays away from
 //! small threads (`workspace::compact_offer`).
 
-use crate::ui::Tip as _;
 use super::Composer;
 use crate::fluent::{self, PillExt as _};
 use crate::scale::text;
+use crate::ui::Tip as _;
 use crate::workspace::compact_offer::CompactOffer;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, h_flex};
 use gpui_kit::*;

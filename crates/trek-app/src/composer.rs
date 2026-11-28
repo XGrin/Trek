@@ -2,7 +2,6 @@
 //! model (Fast · Effort › · Model ›) and access level, plus attach and send.
 //! On a new thread it floats over the background hero with Capy-style context chips above it.
 
-use crate::ui::Tip as _;
 use crate::TogglePlan;
 use crate::attachments::{self, Attaching, Outbox};
 use crate::dictate;
@@ -11,6 +10,8 @@ use crate::mentions::{self, PickKind};
 use crate::palette;
 use crate::scale::{radius, text, to_rems};
 use crate::screenclip;
+use crate::ui::KeyboardReachable as _;
+use crate::ui::Tip as _;
 use crate::ui::{self, Pill};
 use crate::workspace::permission_requests::ReplyNote;
 use crate::workspace::{Route, Scope, Workspace, WorkspaceEvent};
@@ -1849,7 +1850,7 @@ impl Composer {
                     format!("Continue on {}", next.label).into(),
                     true,
                 )
-                .tip("Goes on now in a new session there, from a recap of this thread",)
+                .tip("Goes on now in a new session there, from a recap of this thread")
                 .on_click(move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
                     ws.update(cx, |ws, cx| {
                         ws.continue_on_account(&id, account.clone(), cx)
@@ -3062,7 +3063,7 @@ impl Composer {
             .child(
                 div()
                     .id("study-kind-tip")
-                    .tip("Learn finds what you already know and teaches the rest step by step. \ Practice sets problems that adapt to your working.",)
+                    .tip("Learn finds what you already know and teaches the rest step by step. Practice sets problems that adapt to your working.",)
                     .child(ui::segmented(
                         "study-kind",
                         vec![(Kind::Learn, "Learn"), (Kind::Practice, "Practice")],
@@ -3098,6 +3099,7 @@ impl Composer {
         let theme = cx.theme().clone();
         let restate = self.restate;
         look::quiet_button(gpui_kit::component::button::Button::new("attach"), cx)
+            .accessibility_label("Attach")
             // A 30 px circle on the chips' fill.
             .with_size(px(look::CONTROL))
             .w(px(look::CONTROL))
@@ -4187,7 +4189,10 @@ impl Composer {
                         .text_color(theme.muted_foreground),
                 )
                 .child("Local")
-                .tip(format!( "Runs on {}, in the project folder", crate::words::words().this_computer ))
+                .tip(format!(
+                    "Runs on {}, in the project folder",
+                    crate::words::words().this_computer
+                ))
                 .into_any_element()
         } else {
             // A thread in the project folder is the usual case: only a worktree is worth a chip.
@@ -4237,7 +4242,7 @@ impl Composer {
                     .when(g.branch.is_none(), |el| {
                         el.text_color(palette::amber(cx)).child("detached HEAD")
                     })
-                    .tip("The worktree's branch starts from the branch the project folder is on",)
+                    .tip("The worktree's branch starts from the branch the project folder is on")
                     .into_any_element(),
             ),
             Some(g) if g.is_repo => {
@@ -4664,7 +4669,8 @@ impl Render for Composer {
         let hh = prefs.hand_holding;
 
         // Round 30 px buttons: stop / send, the mic, and voice mode's ✕ and ✓.
-        let square = |id: &'static str| look::circle(id);
+        let ring = ui::focus_ring(cx);
+        let square = |id: &'static str| look::circle(id).reachable_with(ring.clone());
         let blue = palette::send(cx);
         let on_blue = palette::on_send(cx);
         // What the keys do, on the button: sending, a new line, and steer or queue mid-turn.
@@ -4681,7 +4687,7 @@ impl Render for Composer {
             square("stop")
                 .test_support()
                 .cursor_pointer()
-                .tip(crate::keys::localize(&format!("Stop ⌘. · {hint}")).into_owned(),)
+                .tip(crate::keys::localize(&format!("Stop ⌘. · {hint}")).into_owned())
                 .bg(palette::red(cx))
                 .hover(|s| s.opacity(0.9))
                 // scale: ok, the stop glyph
@@ -4742,7 +4748,11 @@ impl Render for Composer {
                 .test_support()
                 .cursor_pointer()
                 .hover(|s| s.bg(look::chip_fill(cx)))
-                .tip(if asking { "Starting dictation…" } else { dictate::tip() })
+                .tip(if asking {
+                    "Starting dictation…"
+                } else {
+                    dictate::tip()
+                })
                 .child(if asking {
                     gpui_kit::component::spinner::Spinner::new()
                         .xsmall()
@@ -4800,7 +4810,11 @@ impl Render for Composer {
                 .rounded_full()
                 .test_support()
                 .bg(blue)
-                .tip(crate::keys::shared(if finishing { waiting } else { "Insert the text (↩)" // keys::shared }))
+                .tip(crate::keys::shared(if finishing {
+                    waiting
+                } else {
+                    "Insert the text (↩)" // keys::shared
+                }))
                 .child(if finishing {
                     gpui_kit::component::spinner::Spinner::new()
                         .xsmall()
@@ -5139,9 +5153,7 @@ impl Render for Composer {
                         .child(ui::agent_glyph(&prefs.agent, cx))
                         .child(prefs.agent.display_name())
                         // How the session is billed (what it would cost is the estimate beside it).
-                        .when_some(billing_tip, |el, tip| {
-                            el.tip(tip.clone())
-                        }),
+                        .when_some(billing_tip, |el, tip| el.tip(tip.clone())),
                 )
                 .when_some(cost_label, |el, label| {
                     el.child(cost_chip(label, billing.clone(), spend, cx))
@@ -5207,6 +5219,7 @@ impl Render for Composer {
                     el.child(
                         h_flex()
                             .id("open-terminal")
+                            .keyboard_reachable(cx)
                             .test_support()
                             .gap(px(6.))
                             .cursor_pointer()

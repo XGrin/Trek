@@ -20,10 +20,10 @@ pub mod simulator;
 pub mod terminal;
 pub mod terminal_links;
 
-use crate::ui::Tip as _;
 use crate::fluent;
 use crate::scale::{radius, text, to_rems};
 use crate::ui;
+use crate::ui::Tip as _;
 use crate::workspace::{PanelTool, Workspace};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::popover::Popover;
@@ -790,9 +790,7 @@ impl Render for RightPanel {
                     })
                     .when(icon_only, {
                         let label = label.clone();
-                        move |el| {
-                            el.tip(label.clone())
-                        }
+                        move |el| el.tip(label.clone())
                     })
                     .child(tool_icon(t.tool).xsmall())
                     .when(!icon_only, |el| el.child(label))

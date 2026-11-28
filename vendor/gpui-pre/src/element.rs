@@ -447,8 +447,7 @@ impl<E: Element> Drawable<E> {
                             .map(|id| format!("{id:?}")),
                         source_location: self.element.source_location(),
                     };
-                    let mut builder =
-                        A11ySubtreeBuilder::new(a11y_node_id, &mut window.a11y.nodes);
+                    let mut builder = A11ySubtreeBuilder::new(a11y_node_id, &mut window.a11y.nodes);
                     #[cfg(debug_assertions)]
                     {
                         builder = builder.with_creator(creator);

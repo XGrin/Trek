@@ -1,11 +1,11 @@
 //! Diagrams of structure rather than values: timelines, flows and layer stacks.
 
-use crate::ui::Tip as _;
 use super::charts::{dot, hline, vline};
 use super::layout::{Scale, flow_layout, pack};
 use super::{Frame, format_tick, inset, tone, with_unit};
 use crate::fluent::{self, PillExt as _};
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use gpui_kit::component::{StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;

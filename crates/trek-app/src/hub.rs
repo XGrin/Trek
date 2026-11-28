@@ -16,10 +16,10 @@
 //! hairline and a soft shadow, 28 px rows. Menus a row has (the caret of a split row, the branch
 //! list) unfold inside the card, so a click in them never lands outside it.
 
-use crate::ui::Tip as _;
 use crate::assets::Lucide;
 use crate::composer::look;
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use crate::workspace::{
     GitInfo, LineageRow, PanelTool, Route, Scope, TaskState, Workspace, WorkspaceEvent,
 };
@@ -924,8 +924,11 @@ fn trailing(text: impl Into<SharedString>, cx: &App) -> Div {
 }
 
 /// The caret half of a split row: it unfolds the row's menu in the card.
-fn caret(id: impl Into<ElementId>, open: bool, cx: &App) -> Stateful<Div> {
+/// A split row's caret, named for a screen reader by what it lists (`name`) and whether it's open.
+fn caret(id: impl Into<ElementId>, name: &'static str, open: bool, cx: &App) -> Stateful<Div> {
     look::row(id, open, cx)
+        .aria_label(name)
+        .aria_expanded(open)
         .flex_none()
         .px(px(7.))
         .justify_center()
@@ -1079,7 +1082,7 @@ fn card(
         place = if more {
             place.child(split(
                 main,
-                caret("hub-open-more", open_in, cx)
+                caret("hub-open-more", "Other ways to open", open_in, cx)
                     .test_support()
                     .on_click(toggle(ui, |u| u.open_in = !u.open_in)),
                 cx,
@@ -1144,7 +1147,7 @@ fn card(
                     .on_click(run(first));
                 place = place.child(split(
                     main,
-                    caret("hub-run-more", run_open, cx)
+                    caret("hub-run-more", "Other actions to run", run_open, cx)
                         .test_support()
                         .on_click(toggle(ui, |u| u.run = !u.run)),
                     cx,
@@ -1362,7 +1365,7 @@ fn card(
                 .when(!pull_busy, |el| el.on_click(git_op(main_op)));
             git = git.child(split(
                 main,
-                caret("hub-pull-more", pull_open, cx)
+                caret("hub-pull-more", "Other Git actions", pull_open, cx)
                     .test_support()
                     .on_click(toggle(ui, |u| u.pull = !u.pull)),
                 cx,

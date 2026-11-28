@@ -16,7 +16,6 @@
 //! place, listing which files putting the checkpoint back would change, with that choice on
 //! or off.
 
-use crate::ui::Tip as _;
 use super::cards;
 use super::context;
 use super::restore::{self, Files};
@@ -24,6 +23,7 @@ use crate::activity::{Place, ToolKind, op, phrase, placement, tool_kind};
 use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use crate::workspace::{Scope, TaskState, Workspace, WorkspaceEvent};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, InputState};

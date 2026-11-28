@@ -2,10 +2,10 @@
 //! is and what the file is on the right. A view of its own, so the caret moving redraws only
 //! this row.
 
-use crate::ui::Tip as _;
 use super::{IdeWorkbench, PanelTab, SideView};
 use crate::editor::EditorView;
 use crate::scale::text;
+use crate::ui::Tip as _;
 use crate::workspace::Workspace;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;

@@ -14,8 +14,8 @@
 //! `ToolStatus` stays `Done` — it stands for the pull request, not for the call that made it —
 //! and `phase` inside says where the PR itself stands.
 
-use crate::ui::Tip as _;
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 

@@ -4,11 +4,11 @@
 //! merge into the base, remove the worktree. It also shows what one turn of a thread changed
 //! (`show_turn`, from the card under the turn's answer): between the checkpoints around it.
 
-use crate::ui::Tip as _;
 use crate::diff_review::{self, Arrive, Card, DiffReview, Draft, Nav, ReviewHost};
 use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text, to_rems};
+use crate::ui::Tip as _;
 use crate::workspace::{Scope, TurnRange, Workspace, WorkspaceEvent};
 use gpui_kit::base::ScrollbarHandle;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};

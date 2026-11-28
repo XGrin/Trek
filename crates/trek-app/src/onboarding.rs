@@ -17,9 +17,9 @@ mod steps;
 
 pub(crate) use steps::node_setup_card;
 
-use crate::ui::Tip as _;
 use crate::permissions::{self, Permission, Status};
 use crate::scale::text;
+use crate::ui::Tip as _;
 use crate::workspace::{Route, Workspace};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::InputState;

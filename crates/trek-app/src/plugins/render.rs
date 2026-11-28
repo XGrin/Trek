@@ -3,9 +3,9 @@
 //! the plugin was read, so this only walks it: a binding that isn't there reads as nothing, and
 //! nothing here can fail or touch the disk.
 
-use crate::ui::Tip as _;
 use super::{Placed, Plugins};
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use crate::workspace::{Route, Workspace};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};

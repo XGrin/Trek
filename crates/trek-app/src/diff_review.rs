@@ -14,10 +14,10 @@
 //! drawn once, over them, by the first of them on screen (`card_row`). The rows' common shape for
 //! moving around is `Nav`.
 
-use crate::ui::Tip as _;
 use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use crate::workspace::{Workspace, WorkspaceEvent};
 use gpui_kit::component::input::{Escape, InputEvent, Textarea, TextareaState};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, h_flex, v_flex};

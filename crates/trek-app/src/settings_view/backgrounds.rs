@@ -1,12 +1,12 @@
 //! Settings › Appearance › Background: the gallery of collections (`crate::backgrounds`), where
 //! the art shows and how dim it is.
 
-use crate::ui::Tip as _;
 use super::SettingsView;
 use crate::backgrounds::{self, Collection, PIECES};
 use crate::fluent;
 use crate::scale::{radius, text, to_rems};
 use crate::ui;
+use crate::ui::Tip as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -239,9 +239,7 @@ impl SettingsView {
                     })
                     .child(label),
             )
-            .when_some(credit, |el, credit| {
-                el.tip(credit)
-            })
+            .when_some(credit, |el, credit| el.tip(credit))
             .on_click(move |_, _, cx| {
                 let spec = spec.clone();
                 ws.update(cx, |ws, cx| {

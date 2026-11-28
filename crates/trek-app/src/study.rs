@@ -21,11 +21,11 @@
 //! session. Nothing moves on hover or when the page opens, and nothing when the system asks for
 //! less motion.
 
-use crate::ui::Tip as _;
 use crate::composer::Composer;
 use crate::fluent::{self, PillExt as _};
 use crate::scale::{radius, text};
 use crate::ui;
+use crate::ui::Tip as _;
 use crate::workspace::{Route, Workspace};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
@@ -258,7 +258,7 @@ impl StudyView {
         let theme = cx.theme().clone();
         let composer = self.composer.clone();
         let files = action_chip("study-add-files", L::Paperclip, "Files or folders", cx)
-            .tip("Notes, PDFs, photos, problem sheets or a whole folder. Links can go in the text.",)
+            .tip("Notes, PDFs, photos, problem sheets or a whole folder. Links can go in the text.")
             .on_click(move |_, window, cx| composer.update(cx, |c, cx| c.attach(window, cx)));
         let note = (!self.notes.is_empty()).then(|| {
             let notes = self.notes.clone();
@@ -302,7 +302,7 @@ impl StudyView {
         let talk = crate::dictate::available().then(|| {
             let composer = self.composer.clone();
             action_chip("study-talk", L::Mic, "Talk", cx)
-                .tip("Say it instead: your words go into the box above",)
+                .tip("Say it instead: your words go into the box above")
                 .on_click(move |_, window, cx| {
                     composer.update(cx, |c, cx| {
                         c.focus(window, cx);
@@ -600,7 +600,7 @@ impl StudyView {
                             .id(SharedString::from(format!("study-use-map-{i}")))
                             .test_support()
                             .flex_none()
-                            .tip("Build the next session on this map",)
+                            .tip("Build the next session on this map")
                             .child(tick_box(
                                 SharedString::from(format!("study-use-map-{i}")),
                                 on,

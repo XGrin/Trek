@@ -273,7 +273,7 @@ impl Element for &'static str {
     }
 
     fn write_a11y_info(&self, node: &mut accesskit::Node) {
-        node.set_value(*self.to_string());
+        node.set_value(*self);
     }
 
     fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {

@@ -6,11 +6,11 @@
 //! editor's own, never listed in Agents mode (`Thread::editor_chat`). The side chat beside the
 //! harness is drawn by it too, on `Scope::Side`.
 
-use crate::ui::Tip as _;
 use super::context::ContextChip;
 use super::input::AiInput;
 use super::transcript::AiTranscript;
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use crate::workspace::{IdeTab, Mode, Route, Scope, SettingsPage, Workspace, WorkspaceEvent};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Escape, Input, InputEvent, InputState};

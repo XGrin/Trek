@@ -6,9 +6,9 @@
 //! spacing that all follow the transcript's text size (`Metrics`). Inline code stays quiet, and
 //! folders in path chips take the project's colour.
 
-use crate::ui::Tip as _;
 use crate::fluent;
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use gpui_kit::base::Easing;
 use gpui_kit::base::text::{TextView, TextViewMotion, TextViewStyle};
 use gpui_kit::component::button::ButtonVariants as _;

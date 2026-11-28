@@ -3,12 +3,12 @@
 //! its menu, the context ring, and the `/`, `@` and `$` picker over the text. Each composer keeps
 //! a `Pickers` and implements `PickerHost`; the functions here draw and drive them for it.
 
-use crate::ui::Tip as _;
 use super::{default_model, hand_icon, look, model_name, same_model};
 use crate::fluent;
 use crate::mentions::{self, PickIcon, PickItem, PickKind, Trigger};
 use crate::palette;
 use crate::scale::{radius, text, to_rems};
+use crate::ui::Tip as _;
 use crate::ui::{self, Pill};
 use crate::workspace::{Prefs, Route, Scope, Workspace};
 use gpui_kit::component::input::{InlineToken, Input, InputState, TextareaState};

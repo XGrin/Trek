@@ -11,10 +11,10 @@
 //! motion.dev's layoutId does it): thumbnails carry a `thumb` that says where they're drawn.
 //! Without one on screen it fades in and out instead.
 
-use crate::ui::Tip as _;
 use crate::fluent::{self, PillExt as _};
 use crate::scale::{radius, text};
 use crate::ui;
+use crate::ui::Tip as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;

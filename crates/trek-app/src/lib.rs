@@ -204,6 +204,10 @@ pub fn apply_theme(choice: ThemeChoice, window: Option<&mut Window>, cx: &mut Ap
             HighlightTheme::default_light()
         };
     });
+    // Every clickable element is a Tab stop wearing the theme's focus ring (`ui::focus_ring`),
+    // also those not made `keyboard_reachable` by hand: the keyboard reaches every control.
+    let ring = ui::focus_ring(cx);
+    cx.set_clickables_keyboard_reachable(Some(ring));
     // Loading a theme resets the rem to the theme file's size; put the user's back.
     if let Some(ws) = cx
         .try_global::<workspace::GlobalWorkspace>()

@@ -385,6 +385,10 @@ pub(crate) struct A11yNodeBuilder {
     /// (a label of its own, a run of text, a named child). A node that only has a tooltip takes
     /// the tooltip for its name when it has none of these (`pop`).
     named_stack: SmallVec<[bool; 16]>,
+    /// Trek: where each finished node is in `all_nodes`, and which have words to be read by, for
+    /// a labelled group to name the one control in it that has none (`pop`).
+    index_of: FxHashMap<NodeId, usize>,
+    named_ids: FxHashSet<NodeId>,
     /// This is the exact type required by accesskit, so we can't just make it a
     /// `HashMap<NodeId, Node>` to remove the need for `seen_ids`
     all_nodes: Vec<(NodeId, accesskit::Node)>,
@@ -407,6 +411,8 @@ impl A11yNodeBuilder {
             ids_stack: SmallVec::new(),
             nodes_stack: SmallVec::new(),
             named_stack: SmallVec::new(),
+            index_of: FxHashMap::default(),
+            named_ids: FxHashSet::default(),
             all_nodes: Vec::new(),
             seen_ids: FxHashSet::default(),
             focus: None,
@@ -486,7 +492,9 @@ impl A11yNodeBuilder {
             if let Some(named) = self.named_stack.last_mut() {
                 *named = true;
             }
+            self.named_ids.insert(id);
         }
+        self.index_of.insert(id, self.all_nodes.len());
         self.all_nodes.push((id, node));
         true
     }
@@ -512,12 +520,51 @@ impl A11yNodeBuilder {
                     node.set_description(tooltip);
                 }
             }
+            // Trek: a labelled group (a settings row: its title, then a switch) names the one
+            // control in it that has no words of its own.
+            if node.role() == accesskit::Role::Group {
+                if let Some(label) = node.label().map(str::to_owned) {
+                    self.name_lone_control(&node, &label);
+                }
+            }
             if named {
                 if let Some(parent) = self.named_stack.last_mut() {
                     *parent = true;
                 }
+                self.named_ids.insert(id);
             }
+            self.index_of.insert(id, self.all_nodes.len());
             self.all_nodes.push((id, node));
+        }
+    }
+
+    /// Trek: see `pop`. Only when there's exactly one such control: with two, which is which
+    /// can't be told from the group's label.
+    fn name_lone_control(&mut self, group: &accesskit::Node, label: &str) {
+        let mut unnamed = None;
+        let mut stack: SmallVec<[NodeId; 16]> = group.children().iter().copied().collect();
+        while let Some(id) = stack.pop() {
+            let Some(&ix) = self.index_of.get(&id) else {
+                continue;
+            };
+            let node = &self.all_nodes[ix].1;
+            if is_control(node.role()) {
+                if !self.named_ids.contains(&id)
+                    && node.label().is_none()
+                    && node.placeholder().is_none()
+                {
+                    if unnamed.replace(ix).is_some() {
+                        return;
+                    }
+                }
+                continue;
+            }
+            stack.extend(node.children().iter().copied());
+        }
+        if let Some(ix) = unnamed {
+            let (id, node) = &mut self.all_nodes[ix];
+            node.set_label(label.to_string());
+            self.named_ids.insert(*id);
         }
     }
 
@@ -527,6 +574,8 @@ impl A11yNodeBuilder {
         self.ids_stack.clear();
         self.nodes_stack.clear();
         self.named_stack.clear();
+        self.index_of.clear();
+        self.named_ids.clear();
         self.seen_ids.clear();
         #[cfg(debug_assertions)]
         self.node_info.clear();
@@ -681,6 +730,32 @@ impl A11yNodeBuilder {
 
         update
     }
+}
+
+/// Trek: a role a person operates, which needs a name of its own.
+fn is_control(role: accesskit::Role) -> bool {
+    use accesskit::Role::*;
+    matches!(
+        role,
+        Button
+            | DefaultButton
+            | CheckBox
+            | Switch
+            | RadioButton
+            | Tab
+            | Link
+            | Slider
+            | SpinButton
+            | ComboBox
+            | EditableComboBox
+            | TextInput
+            | MultilineTextInput
+            | SearchInput
+            | DisclosureTriangle
+            | MenuItem
+            | MenuItemCheckBox
+            | MenuItemRadio
+    )
 }
 
 /// Trek: whether a node, by itself, gives its parent words to read: a label, or text.

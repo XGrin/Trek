@@ -2156,6 +2156,9 @@ pub struct Interactivity {
     pub(crate) content_size: Size<Pixels>,
     pub(crate) key_context: Option<KeyContext>,
     pub(crate) focusable: bool,
+    /// Trek: made a Tab stop by `App::set_clickables_keyboard_reachable`: the keyboard gives it
+    /// focus, a click doesn't.
+    pub(crate) keyboard_only_focus: bool,
     pub(crate) tracked_focus_handle: Option<FocusHandle>,
     pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
     pub(crate) scroll_anchor: Option<ScrollAnchor>,
@@ -2259,6 +2262,24 @@ impl Interactivity {
                     }
                     if let Some(clicked_state) = element_state.clicked_state.as_ref() {
                         *clicked_state.borrow_mut() = ElementClickedState::default();
+                    }
+                }
+
+                // Trek: a clickable element with no focus handling of its own is reachable from
+                // the keyboard, when the app asks (`App::set_clickables_keyboard_reachable`).
+                if let Some(ring) = cx.clickables_reachable.as_ref()
+                    && !self.focusable
+                    && self.tracked_focus_handle.is_none()
+                    && !self.click_listeners.is_empty()
+                    && self.element_id.is_some()
+                {
+                    self.focusable = true;
+                    self.tab_stop = true;
+                    self.keyboard_only_focus = true;
+                    if self.focus_visible_style.is_none() {
+                        let mut style = StyleRefinement::default();
+                        style.box_shadow = Some(ring.clone());
+                        self.focus_visible_style = Some(Box::new(style));
                     }
                 }
 
@@ -2795,7 +2816,11 @@ impl Interactivity {
         // If this element can be focused, register a mouse down listener
         // that will automatically transfer focus when hitting the element.
         // This behavior can be suppressed by using `cx.prevent_default()`.
-        if let Some(focus_handle) = self.tracked_focus_handle.clone() {
+        if let Some(focus_handle) = self
+            .tracked_focus_handle
+            .clone()
+            .filter(|_| !self.keyboard_only_focus)
+        {
             let hitbox = hitbox.clone();
             window.on_mouse_event(move |_: &MouseDownEvent, phase, window, cx| {
                 if phase == DispatchPhase::Bubble
@@ -3576,7 +3601,10 @@ impl Interactivity {
         self.element_id.as_ref()?;
         if !self.click_listeners.is_empty() {
             Some(accesskit::Role::Button)
-        } else if self.aria.label.is_some() || self.aria.tooltip.is_some() || self.aria.live.is_some() {
+        } else if self.aria.label.is_some()
+            || self.aria.tooltip.is_some()
+            || self.aria.live.is_some()
+        {
             Some(if self.aria.live.is_some() {
                 accesskit::Role::Status
             } else {
@@ -3657,7 +3685,25 @@ impl Interactivity {
         if let Some(count) = self.aria.column_count {
             node.set_column_count(count);
         }
-        if !self.click_listeners.is_empty() {
+        // Trek: a control given its role (a popover's trigger, whose clicks the popover takes
+        // with a mouse-down of its own) can be pressed too: the window's fallback clicks it where
+        // it is (`Window::handle_a11y_action`).
+        let pressable = matches!(
+            node.role(),
+            accesskit::Role::Button
+                | accesskit::Role::DefaultButton
+                | accesskit::Role::Link
+                | accesskit::Role::CheckBox
+                | accesskit::Role::Switch
+                | accesskit::Role::RadioButton
+                | accesskit::Role::Tab
+                | accesskit::Role::MenuItem
+                | accesskit::Role::MenuItemCheckBox
+                | accesskit::Role::MenuItemRadio
+                | accesskit::Role::ComboBox
+                | accesskit::Role::DisclosureTriangle
+        );
+        if !self.click_listeners.is_empty() || pressable {
             node.add_action(accesskit::Action::Click);
         }
         if self.tracked_focus_handle.is_some() || self.focusable {

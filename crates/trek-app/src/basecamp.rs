@@ -8,10 +8,10 @@
 //! Basecamp reads the same `Summary` (`summary`); older phones, the recap through the helpers at
 //! the end of this file.
 
-use crate::ui::Tip as _;
 use crate::palette;
 use crate::scale::text;
 use crate::ui;
+use crate::ui::Tip as _;
 use crate::workspace::{Route, Workspace, fmt_tokens};
 use chrono::{DateTime, Datelike as _, Duration as Days, NaiveDate, TimeZone, Timelike as _};
 use gpui_kit::component::button::Button;
@@ -485,9 +485,7 @@ impl Basecamp {
                         v_flex()
                             .id(("basecamp-total", i))
                             .test_support()
-                            .when_some(tip, |el, tip| {
-                                el.tip(tip.clone())
-                            })
+                            .when_some(tip, |el, tip| el.tip(tip.clone()))
                             .flex_1()
                             .min_w_0()
                             .py(px(12.))

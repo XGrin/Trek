@@ -12,11 +12,11 @@
 
 pub(crate) mod look;
 
-use crate::ui::Tip as _;
 use crate::fluent::{self, PillExt as _};
 use crate::palette;
 use crate::scale::{radius, text, to_rems};
 use crate::time;
+use crate::ui::Tip as _;
 use crate::ui::{self, KeyboardReachable as _};
 use crate::workspace::attention::Why;
 use crate::workspace::{ItemRef, Route, SettingsPage, UpdateStatus, Workspace, WorkspaceEvent};
@@ -520,7 +520,9 @@ impl Sidebar {
             cx,
         )
         .test_support()
-        .tip(crate::keys::shared( "Things to jot down (⌘⇧J)", // keys::shared ))
+        .tip(crate::keys::shared(
+            "Things to jot down (⌘⇧J)", // keys::shared
+        ))
         .on_click(cx.listener(|this, _, _, cx| {
             this.workspace
                 .update(cx, |ws, cx| ws.navigate(Route::Notes, cx))
@@ -535,7 +537,9 @@ impl Sidebar {
             cx,
         )
         .test_support()
-        .tip(crate::keys::shared( "Learn anything with a tutor (⌘⇧U)", // keys::shared ))
+        .tip(crate::keys::shared(
+            "Learn anything with a tutor (⌘⇧U)", // keys::shared
+        ))
         .on_click(cx.listener(|this, _, _, cx| {
             this.workspace
                 .update(cx, |ws, cx| ws.navigate(Route::Study, cx))
@@ -1202,9 +1206,7 @@ impl Sidebar {
                         .pb(px(6.)),
                 )
             })
-            .when_some(tip, |el, tip| {
-                el.tip(tip.clone())
-            })
+            .when_some(tip, |el, tip| el.tip(tip.clone()))
             .on_click(cx.listener(move |this, _, _, cx| this.open(id.clone(), hit.clone(), cx)));
         let row = self.draggable(row, t, cx);
         self.with_menu(row, t, cx).into_any_element()
@@ -1458,9 +1460,7 @@ impl Sidebar {
                         .pb(px(6.)),
                 )
             })
-            .when_some(tip, |el, tip| {
-                el.tip(tip.clone())
-            })
+            .when_some(tip, |el, tip| el.tip(tip.clone()))
             .on_click(cx.listener(move |this, _, _, cx| this.open(id.clone(), hit.clone(), cx)));
         let row = self.draggable(row, t, cx);
         self.with_menu(row, t, cx).into_any_element()
@@ -1518,6 +1518,7 @@ impl Sidebar {
             .child(
                 h_flex()
                     .id(SharedString::from(format!("{prefix}-fold-{pid}")))
+                    .keyboard_reachable(cx)
                     .test_support()
                     .flex_1()
                     .min_w_0()
@@ -1818,6 +1819,7 @@ impl Sidebar {
         let theme = cx.theme();
         div()
             .id(SharedString::from(id))
+            .keyboard_reachable(cx)
             .when(!in_box, |el| el.mx_2().pl(px(TEXT_INSET)))
             .when(in_box, |el| el.pl(px(TEXT_INSET - look::INBOX_BORDER)))
             .h(px(24.))

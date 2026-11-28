@@ -328,6 +328,9 @@ impl RenderOnce for TitleBar {
         div().flex_shrink_0().child(
             div()
                 .id("title-bar")
+                // Trek: a toolbar to assistive technology, not a button: its double-click (zoom)
+                // would otherwise make it one, holding every control in the bar.
+                .role(gpui::Role::Toolbar)
                 .flex()
                 .flex_row()
                 .items_center()

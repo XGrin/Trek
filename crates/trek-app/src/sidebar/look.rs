@@ -129,9 +129,8 @@ pub fn mark(id: Option<SharedString>, mark: Mark, cx: &App) -> AnyElement {
         .children(inner);
     // A screen reader reads the mark as its word, first in the row's name ("Needs you Fix the
     // login 5m"): on screen it's only a colour.
-    let spoken = |column: Stateful<Div>, words: &'static str| {
-        column.role(Role::Label).aria_value(words)
-    };
+    let spoken =
+        |column: Stateful<Div>, words: &'static str| column.role(Role::Label).aria_value(words);
     match (id, mark.words()) {
         (Some(id), Some(words)) => spoken(column.id(id), words)
             .test_support()

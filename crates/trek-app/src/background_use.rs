@@ -13,9 +13,9 @@
 //! 12 ms at its size in points), four times a second while the picture is unfolded: the window
 //! is drawn from its own buffer, so what covers it doesn't show.
 
-use crate::ui::Tip as _;
 use crate::fluent;
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use crate::workspace::{Route, Workspace};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;

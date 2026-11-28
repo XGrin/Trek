@@ -54,7 +54,10 @@ fn name(node: &Node) -> Option<String> {
         node.role(),
         Role::TextInput | Role::MultilineTextInput | Role::SearchInput | Role::Row | Role::Cell
     );
-    field.then(|| node.value()).flatten().filter(|v| !v.is_empty())
+    field
+        .then(|| node.value())
+        .flatten()
+        .filter(|v| !v.is_empty())
 }
 
 /// Every node VoiceOver is shown, in reading order.
@@ -81,6 +84,8 @@ struct Reading {
     controls: usize,
     named: usize,
     unnamed: Vec<String>,
+    /// Enabled controls the keyboard can't give focus to.
+    unreachable: Vec<String>,
     texts: Vec<String>,
 }
 
@@ -91,6 +96,7 @@ fn read(tree: &Tree) -> Reading {
         controls: 0,
         named: 0,
         unnamed: vec![],
+        unreachable: vec![],
         texts: vec![],
     };
     for node in &nodes {
@@ -99,6 +105,9 @@ fn read(tree: &Tree) -> Reading {
         }
         if is_control(node.role()) {
             reading.controls += 1;
+            if !node.is_disabled() && !node.is_focusable(&common_filter) {
+                reading.unreachable.push(format!("{:?} {:?}", node.role(), name(node)));
+            }
             match name(node) {
                 Some(_) => reading.named += 1,
                 None => reading.unnamed.push(format!(
@@ -145,7 +154,11 @@ fn a_screen_reader_can_name_the_controls_and_read_the_text() {
         let tree = tree(&trek, cx);
         let reading = read(&tree);
 
-        assert!(reading.controls >= 15, "a working window's controls: {}", reading.controls);
+        assert!(
+            reading.controls >= 15,
+            "a working window's controls: {}",
+            reading.controls
+        );
         let share = reading.named as f64 / reading.controls as f64;
         assert!(
             share >= 0.95,
@@ -155,20 +168,28 @@ fn a_screen_reader_can_name_the_controls_and_read_the_text() {
             reading.unnamed
         );
 
+        assert!(
+            reading.unreachable.is_empty(),
+            "the keyboard reaches every control: {:#?}",
+            reading.unreachable
+        );
+
         let title = trek.read(cx, |ws, _| ws.thread(&id).unwrap().title.clone());
         let row = find(&tree, |n| {
             n.role() == Role::Button && n.label().is_some_and(|l| l.contains(&title))
         });
         assert!(row.is_some(), "the sidebar row reads the title {title:?}");
 
-        let you = find(&tree, |n| n.role() == Role::Group && n.label().as_deref() == Some("You"))
-            .expect("the user's message is a group named for who sent it");
+        let you = find(&tree, |n| {
+            n.role() == Role::Group && n.label().as_deref() == Some("You")
+        })
+        .expect("the user's message is a group named for who sent it");
         let mut inside = vec![];
         shown(you, &mut inside);
         assert!(
-            inside
-                .iter()
-                .any(|n| n.value().is_some_and(|v| v.contains("Plan the trailhead signs"))),
+            inside.iter().any(|n| n
+                .value()
+                .is_some_and(|v| v.contains("Plan the trailhead signs"))),
             "the message's text is read inside it"
         );
 
@@ -202,14 +223,15 @@ fn a_finished_turn_is_announced() {
     run(async |cx| {
         let trek = open(cx);
         let announcer = |tree: &Tree| {
-            find(tree, |n| n.role() == Role::Status && n.live() == Live::Polite)
-                .and_then(|n| n.value())
+            find(tree, |n| {
+                n.role() == Role::Status && n.live() == Live::Polite
+            })
+            .and_then(|n| n.value())
         };
         let id = trek.send(cx, "mock:long 2s");
         let working = tree(&trek, cx);
-        assert_eq!(
+        assert!(
             trek.read(cx, |ws, _| ws.turn_running(&id)),
-            true,
             "the turn is still under way"
         );
         assert!(

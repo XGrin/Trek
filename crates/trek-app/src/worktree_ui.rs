@@ -1,14 +1,13 @@
 //! Worktree pieces shared by the sidebar, the title bars, the composer and the Git tool: the
 //! branch chip, and the confirmations before a worktree goes (each says what would be lost).
 
-use crate::ui::Tip as _;
 use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text, to_rems};
+use crate::ui::Tip as _;
 use crate::workspace::Workspace;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use trek_core::worktree::{BRANCH_PREFIX, Removal, Worktree};

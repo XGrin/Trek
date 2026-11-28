@@ -11,9 +11,9 @@
 //! them as tiles under the text, and a click opens the image viewer or Quick Look (see
 //! `note_images`).
 
-use crate::ui::Tip as _;
 use crate::fluent::{self, PillExt as _};
 use crate::scale::{radius, text, to_rems};
+use crate::ui::Tip as _;
 use crate::workspace::Workspace;
 use gpui_kit::component::input::{
     Input, InputEvent, InputState, Redo, Textarea, TextareaState, Undo,

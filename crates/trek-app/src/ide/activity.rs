@@ -1,10 +1,10 @@
 //! The primary side bar: a row of view icons along its top (as Cursor has them, saving VS Code's
 //! 48 px rail), and the view they pick: Explorer, Search or Source Control.
 
-use crate::ui::Tip as _;
 use super::IdeWorkbench;
 use crate::fluent::{self, PillExt as _};
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;

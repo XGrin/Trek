@@ -1,11 +1,11 @@
 //! The hand-built settings pages: General, Appearance, Notifications, Shortcuts, API keys,
 //! Permissions, Updates and About. The rest live in settings_view.rs.
 
-use crate::ui::Tip as _;
 use super::{LOCKED_KEYS_NOTE, SavedKey, SettingsView};
 use crate::palette;
 use crate::scale::{radius, text, to_rems};
 use crate::ui;
+use crate::ui::Tip as _;
 use crate::workspace::{Route, UpdateAction};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;

@@ -830,6 +830,8 @@ pub struct App {
     /// Whether the app was created by [`Application::new_inaccessible`]. No
     /// accesskit APIs will be called when this flag is set.
     pub(crate) accessibility_force_disabled: bool,
+    /// Trek: see `App::set_clickables_keyboard_reachable`.
+    pub(crate) clickables_reachable: Option<Vec<crate::BoxShadow>>,
     flushing_effects: bool,
     pending_updates: usize,
     quit_mode: QuitMode,
@@ -842,6 +844,14 @@ pub struct App {
 }
 
 impl App {
+    /// Trek: every element with an id and a click handler, and no focus handling of its own,
+    /// is a Tab stop that Enter and Space press (as a button is), wearing `ring` while it has
+    /// focus from the keyboard; a click doesn't give it focus, so a text field keeps it. `None`
+    /// (the default) leaves such elements out of the keyboard's reach, as GPUI has them.
+    pub fn set_clickables_keyboard_reachable(&mut self, ring: Option<Vec<crate::BoxShadow>>) {
+        self.clickables_reachable = ring;
+    }
+
     #[allow(clippy::new_ret_no_self)]
     pub(crate) fn new_app(
         platform: Rc<dyn Platform>,
@@ -932,6 +942,7 @@ impl App {
                 reduce_motion: false,
                 synced_animation_epoch,
                 accessibility_force_disabled: false,
+                clickables_reachable: None,
 
                 #[cfg(any(test, feature = "test-support", debug_assertions))]
                 name: None,

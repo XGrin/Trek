@@ -2,11 +2,11 @@
 //! plus the cards the agent puts to the user (approvals, questions, plans). The working bar above
 //! the composer is its own view (`working_bar`).
 
-use crate::ui::Tip as _;
 use crate::activity::{Place, ToolKind, kind_icon, placement, summarize, tool_kind};
 use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text, to_rems};
+use crate::ui::Tip as _;
 use crate::workspace::{ForkAt, ItemRef, Scope, Workspace, WorkspaceEvent};
 use crate::workspace::{LineageRow, TaskState, ThreadState};
 use gpui_kit::component::StyledExt as _;
@@ -3693,7 +3693,7 @@ impl ThreadView {
                             .py_2()
                             .text_size(to_rems(text::META))
                             .text_color(muted)
-                            .tip("The new agent picks the conversation up from a recap of it",)
+                            .tip("The new agent picks the conversation up from a recap of it")
                             .child(
                                 Icon::new(crate::assets::Lucide::ArrowLeftRight)
                                     .xsmall()

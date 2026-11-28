@@ -5,10 +5,10 @@
 //! with its name and size). Files are mentioned after the message as `@path` as it goes
 //! (`trek_core::media::split_attached` reads them back off it).
 
-use crate::ui::Tip as _;
 use crate::fluent::{self, PillExt as _};
 use crate::mentions;
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use crate::workspace::WorkspaceEvent;
 use anyhow::{Context as _, Result, bail};
 use gpui_kit::component::input::TextareaState;

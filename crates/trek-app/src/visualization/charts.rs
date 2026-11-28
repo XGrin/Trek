@@ -1,11 +1,11 @@
 //! Charts of values: bars, lines, a donut, stat tiles, tables, heatmaps and treemaps.
 
-use crate::ui::Tip as _;
 use super::layout::{Rect, Scale, squarify};
 use super::{
     Frame, Look, format_number, format_tick, inset, readout, series_color, tone, with_unit,
 };
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use gpui_kit::component::{Icon, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;

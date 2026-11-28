@@ -16,7 +16,6 @@
 //! The model and access menus and the `/` `@` `$` picker are the harness composer's
 //! (`composer::pickers`).
 
-use crate::ui::Tip as _;
 use super::context::{self, ContextChip};
 use super::restore::{self, Files};
 use crate::attachments::{self, Attaching, Outbox};
@@ -24,6 +23,7 @@ use crate::composer::{PickerHost, Pickers, pickers};
 use crate::fluent::{self, PillExt as _};
 use crate::palette;
 use crate::scale::{radius, text, to_rems};
+use crate::ui::Tip as _;
 use crate::ui::{self, Pill};
 use crate::workspace::{ChatMode, Scope, Workspace, WorkspaceEvent};
 use gpui_kit::component::input::{
@@ -1237,20 +1237,25 @@ impl Render for AiInput {
             .children(self.edit_banner(cx))
             .child(self.chips_row(cx))
             .children(attachments_strip)
-            .child(div().px(px(2.)).text_size(px(text::BODY)).child(
-                Textarea::new(&self.input).aria_label("Message").appearance(false).on_paste({
-                    let me = cx.entity().downgrade();
-                    move |item, window, cx| match attachments::pasted(item) {
-                        Some(p) => me
-                            .update(cx, |this, cx| {
-                                let input = this.input.clone();
-                                attachments::paste(this, p, &input, window, cx)
-                            })
-                            .is_ok(),
-                        None => false,
-                    }
-                }),
-            ))
+            .child(
+                div().px(px(2.)).text_size(px(text::BODY)).child(
+                    Textarea::new(&self.input)
+                        .aria_label("Message")
+                        .appearance(false)
+                        .on_paste({
+                            let me = cx.entity().downgrade();
+                            move |item, window, cx| match attachments::pasted(item) {
+                                Some(p) => me
+                                    .update(cx, |this, cx| {
+                                        let input = this.input.clone();
+                                        attachments::paste(this, p, &input, window, cx)
+                                    })
+                                    .is_ok(),
+                                None => false,
+                            }
+                        }),
+                ),
+            )
             .child(
                 h_flex()
                     .w_full()

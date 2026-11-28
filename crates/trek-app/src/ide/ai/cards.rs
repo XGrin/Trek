@@ -3,10 +3,10 @@
 //! The logic is the harness's (`Workspace::respond`, `answer`, `approve_plan`, the turn's
 //! changes); the markup is the side bar's own.
 
-use crate::ui::Tip as _;
 use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use crate::workspace::Workspace;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};

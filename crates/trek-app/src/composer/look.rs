@@ -137,9 +137,11 @@ pub fn surface(cx: &App) -> Div {
 
 /// A row in a [`surface`]: 28 px, a quiet highlight with radius 7 when hovered or `active`.
 pub fn row(id: impl Into<ElementId>, active: bool, cx: &App) -> Stateful<Div> {
+    use crate::ui::KeyboardReachable as _;
     let fill = chip_fill(cx);
     h_flex()
         .id(id)
+        .keyboard_reachable(cx)
         .px(px(9.))
         .min_h(px(28.))
         .gap(px(8.))

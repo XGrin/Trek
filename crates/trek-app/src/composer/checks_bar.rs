@@ -1,11 +1,11 @@
 //! The bar above the composer when a pull request the thread opened has failing checks: what's
 //! failing, and the way to hand it to the agent (`workspace::pr_checks`).
 
-use crate::ui::Tip as _;
 use super::Composer;
 use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use gpui_kit::component::{
     ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex,
 };

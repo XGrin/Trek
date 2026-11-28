@@ -13,9 +13,9 @@
 //! front) stops asking, and the next frame picks up where time has got to. With Reduce motion the
 //! hiker stands as it goes.
 
-use crate::ui::Tip as _;
 use crate::assets::Lucide;
 use crate::composer::look;
+use crate::ui::Tip as _;
 use crate::workspace::{Workspace, WorkspaceEvent};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex};
