@@ -6295,9 +6295,16 @@ impl Workspace {
     /// One already running isn't idle while its next message is being typed
     /// (`reap_idle_sessions`).
     fn warm_thread(&mut self, id: &str, cx: &mut Context<Self>) {
-        let direct = self
-            .thread(id)
-            .is_some_and(|t| matches!(&t.agent, AgentId::Direct(p) if !catalog::is_mock(p)));
+        // The mock plays an agent with a process only as far as idle stops go: it's kept, or
+        // started again after one, and otherwise starts with the message (as its tests expect).
+        let direct = self.thread(id).is_some_and(|t| match &t.agent {
+            AgentId::Direct(p) if catalog::is_mock(p) => self
+                .live
+                .get(id)
+                .is_none_or(|l| l.commands.is_none() && !l.reaped),
+            AgentId::Direct(_) => true,
+            _ => false,
+        });
         if direct {
             return;
         }
