@@ -283,7 +283,7 @@ impl Workspace {
         self.settings.general.default_agent = agent.key();
         self.save_settings(cx);
         cx.emit(WorkspaceEvent::Toast {
-            message: format!("{} is ready. Ask it anything.", c.agent.display_name()),
+            message: format!("{} is ready. Ask it anything.", agent.display_name()),
             undo: None,
         });
         cx.emit(WorkspaceEvent::FocusComposer);

@@ -600,7 +600,7 @@ pub fn connect_panel(ws: &Entity<Workspace>, cx: &App) -> Option<AnyElement> {
                                         .child(body),
                                 )
                             })
-                            .child(div().pt(px(8.)).child(action)),
+                            .child(h_flex().pt(px(8.)).child(action)),
                     ),
             )
             .child(

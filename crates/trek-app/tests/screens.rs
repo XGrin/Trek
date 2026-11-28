@@ -289,12 +289,13 @@ fn get_started_is_one_click_to_a_ready_composer_and_a_first_answer() {
 
         // A first answer: type, send.
         let id = trek.send(cx, "hello");
-        until(cx, "the first answer", |cx| {
-            trek.render(cx);
+        trek.wait_done(cx, &id, RunState::Idle).await;
+        assert!(
             trek.items(cx, &id)
                 .iter()
-                .any(|i| matches!(i, Item::Assistant { text } if !text.is_empty()))
-        });
+                .any(|i| matches!(i, Item::Assistant { text } if !text.is_empty())),
+            "answered"
+        );
     });
 }
 
