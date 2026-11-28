@@ -151,7 +151,7 @@ fn no_tree_is_built_until_assistive_technology_asks() {
 fn a_screen_reader_can_name_the_controls_and_read_the_text() {
     run(async |cx| {
         let trek = open(cx);
-        let id = trek.send(cx, "Plan the trailhead signs");
+        let id = trek.send(cx, "Describe the trailhead signs");
         trek.wait_done(cx, &id, RunState::Idle).await;
         let tree = tree(&trek, cx);
         let reading = read(&tree);
@@ -191,7 +191,7 @@ fn a_screen_reader_can_name_the_controls_and_read_the_text() {
         assert!(
             inside.iter().any(|n| n
                 .value()
-                .is_some_and(|v| v.contains("Plan the trailhead signs"))),
+                .is_some_and(|v| v.contains("Describe the trailhead signs"))),
             "the message's text is read inside it"
         );
 
