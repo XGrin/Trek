@@ -39,6 +39,7 @@ mod asks;
 #[cfg(target_os = "macos")]
 mod passkeys;
 mod prompts;
+mod suspend;
 #[cfg(target_os = "macos")]
 mod webkit;
 #[cfg(target_os = "linux")]
@@ -81,6 +82,14 @@ const INIT_JS: &str = r#"(() => {
   }
   window.addEventListener('popstate', changed);
   window.addEventListener('hashchange', changed);
+  // Fields the user typed into, from their own key presses only: a tab whose field still holds
+  // such text isn't suspended (`suspend::PROBE_JS` reads them).
+  const typed = window.__trekTyped = new Set();
+  document.addEventListener('input', (e) => {
+    if (!e.isTrusted) return;
+    const el = (e.composedPath && e.composedPath()[0]) || e.target;
+    if (el) typed.add(el);
+  }, true);
 })();"#;
 
 /// Element picker: highlight on hover, report the clicked element, Escape cancels.
@@ -410,6 +419,70 @@ mod native {
         wv.webview().setAppearance(appearance.as_deref());
     }
 
+    /// Whether the page plays sound, or uses the camera or microphone: WebKit's own account,
+    /// which hears frames and Web Audio a script in the page can't be asked about. A tab that
+    /// does isn't suspended (`suspend`).
+    pub fn plays_media(wv: &wry::WebView) -> bool {
+        use objc2::runtime::Sel;
+        use objc2::{msg_send, sel};
+        let view = wv.webview();
+        // SAFETY: NSObject's `respondsToSelector:` on a live view, on the main thread.
+        let has = |s: Sel| -> bool { unsafe { msg_send![&*view, respondsToSelector: s] } };
+        // SAFETY: WKWebView's getters, each only where this WebKit answers to it (the private
+        // `_isPlayingAudio`; the capture states from macOS 12), as above.
+        let audio = has(sel!(_isPlayingAudio)) && unsafe {
+            let playing: bool = msg_send![&*view, _isPlayingAudio];
+            playing
+        };
+        let camera = has(sel!(cameraCaptureState)) && unsafe {
+            let state: isize = msg_send![&*view, cameraCaptureState];
+            state != 0
+        };
+        let microphone = has(sel!(microphoneCaptureState)) && unsafe {
+            let state: isize = msg_send![&*view, microphoneCaptureState];
+            state != 0
+        };
+        audio || camera || microphone
+    }
+
+    /// A picture of the page as WebKit draws it now (TIFF bytes), kept for a suspended tab:
+    /// taken without waiting for the screen (a hidden view never updates it), about one pixel a
+    /// point. `None` when WebKit takes none.
+    pub fn picture(wv: &wry::WebView) -> async_channel::Receiver<Option<Vec<u8>>> {
+        use objc2_app_kit::NSImage;
+        use objc2_foundation::{NSError, NSNumber};
+        use objc2_web_kit::WKSnapshotConfiguration;
+        let (tx, rx) = async_channel::bounded(1);
+        let Some(mtm) = objc2::MainThreadMarker::new() else {
+            let _ = tx.try_send(None);
+            return rx;
+        };
+        let view = wv.webview();
+        let (points, scale) = (
+            view.frame().size.width,
+            view.window().map_or(1.0, |w| w.backingScaleFactor()),
+        );
+        let done = block2::RcBlock::new(move |image: *mut NSImage, _: *mut NSError| {
+            // SAFETY: WebKit hands a valid image or nil.
+            let tiff = unsafe { image.as_ref() }
+                .and_then(|i| i.TIFFRepresentation())
+                .map(|d| d.to_vec());
+            let _ = tx.try_send(tiff);
+        });
+        // SAFETY: on the main thread with a live view; WebKit copies the block.
+        unsafe {
+            let config = WKSnapshotConfiguration::new(mtm);
+            config.setAfterScreenUpdates(false);
+            // In points, drawn at the screen's scale: a width of points over scale comes out
+            // about a pixel a point, a quarter of the bytes to move.
+            if points > 0.0 && scale > 0.0 {
+                config.setSnapshotWidth(Some(&NSNumber::new_f64(points / scale)));
+            }
+            view.takeSnapshotWithConfiguration_completionHandler(Some(&config), &done);
+        }
+        rx
+    }
+
     /// End the page's web content process, as a crash would (the capture build's `browser
     /// crash`), through WebKit's own `_killWebContentProcess`, which its tests use. How many
     /// processes ended: one.
@@ -615,6 +688,59 @@ mod native {
         Ok(ended)
     }
 
+    /// Ask WebView2 to suspend the page of a hidden view (`suspend`): its scripts and timers stop
+    /// and its renderer gives memory back, the page kept as it was; it wakes as it's shown again
+    /// (`resume`). WebView2 declines one that plays sound, among others; it's said in the log.
+    pub fn try_suspend(wv: &wry::WebView, tab: u64) {
+        use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_3;
+        use webview2_com::TrySuspendCompletedHandler;
+        use windows_61::core::Interface as _;
+        let done = TrySuspendCompletedHandler::create(Box::new(move |result, suspended| {
+            if result.is_err() || !suspended {
+                tracing::info!("browser: WebView2 didn't suspend tab {tab}'s page");
+            }
+            Ok(())
+        }));
+        // SAFETY: COM calls on the view's own thread; an older runtime without the interface
+        // answers with an error.
+        let asked = unsafe {
+            wv.webview()
+                .cast::<ICoreWebView2_3>()
+                .and_then(|w| w.TrySuspend(&done))
+        };
+        if let Err(e) = asked {
+            tracing::info!("browser: WebView2 can't suspend pages: {e}");
+        }
+    }
+
+    /// Wake a page `try_suspend` put to sleep (WebView2 does it itself as the view shows; asked
+    /// first, so it draws at once).
+    pub fn resume(wv: &wry::WebView) {
+        use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_3;
+        use windows_61::core::Interface as _;
+        // SAFETY: as `try_suspend`.
+        unsafe {
+            if let Ok(w) = wv.webview().cast::<ICoreWebView2_3>() {
+                let _ = w.Resume();
+            }
+        }
+    }
+
+    /// Whether the page plays sound (WebView2's own account): it isn't suspended.
+    pub fn plays_media(wv: &wry::WebView) -> bool {
+        use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_8;
+        use windows_61::core::Interface as _;
+        let mut playing = BOOL::default();
+        // SAFETY: as `try_suspend`.
+        unsafe {
+            wv.webview()
+                .cast::<ICoreWebView2_8>()
+                .and_then(|w| w.IsDocumentPlayingAudio(&mut playing))
+        }
+        .is_ok()
+            && playing.as_bool()
+    }
+
     /// The page as the view shows it: PNG bytes at the view's size in device pixels, which is what
     /// the macOS crop of the window comes to. Answers once WebView2 has drawn it (on this thread's
     /// message loop); a view closed first drops the sender, so the receiver ends instead of hanging.
@@ -719,6 +845,12 @@ mod native {
         });
     }
     pub fn set_dark(_: &wry::WebView, _: bool) {}
+
+    /// WebKitGTK says nothing Trek reads of sound playing: the page's own answer is all
+    /// (`suspend::PROBE_JS`).
+    pub fn plays_media(_: &wry::WebView) -> bool {
+        false
+    }
 }
 
 /// Tab ids, from one count: a popup's view is made (and numbered) inside WebKit's call for it,
@@ -872,6 +1004,13 @@ struct Tab {
     /// when its isolated world couldn't be made): it can't be trusted, so every agent action
     /// here asks (`agent.rs`).
     untrusted_probe: bool,
+    /// When it was last the tab in front (now, while it is): idle tabs are suspended (`suspend`).
+    seen: Instant,
+    /// The user marked it "Keep awake" (its menu in the strip): never suspended.
+    keep_awake: bool,
+    /// WebView2 was asked to suspend its page (`native::try_suspend`); it wakes as it's shown.
+    #[cfg(windows)]
+    suspended: bool,
 }
 
 /// Tabs where an agent's action that the user didn't approve as a form submission is under way:
@@ -1085,6 +1224,13 @@ struct Waiting {
     kept: KeptTab,
     /// Its view is being made (it's in front): the tab joins `tabs` in its place shortly.
     waking: bool,
+    /// It was suspended for being idle (`suspend`), not kept from the last launch.
+    suspended: bool,
+    /// Its favicon as it last showed (its address and the image), a suspended tab's.
+    favicon: Option<(String, Arc<Image>)>,
+    /// A picture of its page as it was suspended (JPEG, one pixel a point), shown in the page's
+    /// place as it wakes, until the page paints.
+    snapshot: Option<Arc<[u8]>>,
 }
 
 /// How long the Browser waits after a change before keeping its tabs (`tabs_changed`): a page
@@ -1157,8 +1303,9 @@ pub struct BrowserPanel {
     passkeys: Vec<passkeys::PasskeyAsk>,
     /// The page area, as last laid out (a popup's sheet is sized to fit it).
     area: Rc<std::cell::Cell<Bounds<Pixels>>>,
-    /// Downloads under way: where each is saved, by its URL (the same file twice: in order).
-    downloads: HashMap<String, std::collections::VecDeque<PathBuf>>,
+    /// Downloads under way: where each is saved and the tab that started it, by its URL (the
+    /// same file twice: in order).
+    downloads: HashMap<String, std::collections::VecDeque<(PathBuf, u64)>>,
     /// Tabs kept from the last launch, not shown since (`Waiting`).
     waiting: Vec<Waiting>,
     /// The strip's order while tabs wait: every tab's id, made or waiting, as they were kept.
@@ -1176,6 +1323,16 @@ pub struct BrowserPanel {
     agent_unseen: HashSet<u64>,
     /// A save of the tabs is due (`tabs_changed`).
     save_due: bool,
+    /// Tabs being suspended (`begin_suspend`): their page asked, their picture taken.
+    suspending: HashSet<u64>,
+    /// The picture of a suspended tab waking in front, until its page paints (`show_tab`).
+    snapshot_shown: Option<(u64, Arc<RenderImage>)>,
+    /// Pictures no longer shown, for `render` to free (their textures are the window's).
+    stale_snapshots: Vec<Arc<RenderImage>>,
+    /// The strip's menu for a tab (right-click): which tab, and where.
+    tab_menu: Option<(u64, Point<Pixels>)>,
+    /// The window's pixels a point, as last drawn: a page's picture is kept one pixel a point.
+    scale: f32,
     _tasks: Vec<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
@@ -1974,7 +2131,12 @@ impl BrowserPanel {
             shown: false,
             agent_unseen: HashSet::new(),
             save_due: false,
-            _tasks: vec![pump],
+            suspending: HashSet::new(),
+            snapshot_shown: None,
+            stale_snapshots: vec![],
+            tab_menu: None,
+            scale: window.scale_factor(),
+            _tasks: vec![pump, Self::idle_sweeps(cx), Self::pressure_sweeps(cx)],
             _subscriptions: subscriptions,
         };
         // The tabs kept from the last launch come back (the one in front loads), else a new tab.
@@ -2025,13 +2187,21 @@ impl BrowserPanel {
                 },
             );
         }
-        let show_active = self.visible && !self.menu_open && self.extensions.is_none();
+        let show_active = self.visible
+            && !self.menu_open
+            && self.tab_menu.is_none()
+            && self.extensions.is_none();
         // The user has seen the page in front: an agent's is kept from now.
         if show_active {
             self.agent_unseen.remove(&self.active);
         }
-        for tab in &self.tabs {
+        for tab in &mut self.tabs {
             let show = show_active && tab.page.ready && tab.id == self.active;
+            // WebView2 wakes a suspended page as it's shown; asked first, so it's awake to draw.
+            #[cfg(windows)]
+            if tab.id == self.active && std::mem::take(&mut tab.suspended) {
+                native::resume(tab.view.read(cx).raw());
+            }
             tab.view.update(cx, |v, _| {
                 if show && !v.visible() {
                     v.show();
@@ -2463,7 +2633,7 @@ impl BrowserPanel {
             .waiting
             .iter()
             .position(|w| w.id == id)
-            .map(|ix| self.waiting.remove(ix).kept);
+            .map(|ix| self.waiting.remove(ix));
         if self.waiting.is_empty() {
             self.order.clear();
         }
@@ -2485,12 +2655,23 @@ impl BrowserPanel {
                 sheet: popup.and_then(|(_, size)| size),
                 crashed: None,
                 untrusted_probe: false,
+                seen: Instant::now(),
+                keep_awake: false,
+                #[cfg(windows)]
+                suspended: false,
             },
         );
-        if let Some(kept) = kept {
+        if let Some(w) = kept {
             let tab = &mut self.tabs[at];
-            tab.page.title = kept.title;
-            tab.zoom = kept
+            tab.page.title = w.kept.title;
+            tab.keep_awake = w.kept.keep_awake;
+            // A suspended tab's favicon shows until its page says its own.
+            if let Some((url, image)) = w.favicon {
+                tab.page.favicon_url = Some(url);
+                tab.page.favicon = Some(image);
+            }
+            tab.zoom = w
+                .kept
                 .zoom
                 .clamp(ZOOM_STEPS[0], ZOOM_STEPS[ZOOM_STEPS.len() - 1]);
             self.apply_zoom(cx);
@@ -2551,6 +2732,7 @@ impl BrowserPanel {
             return;
         }
         self.stop_picking(cx);
+        self.mark_seen();
         self.active = id;
         self.editing = false;
         // Going to a page leaves the Extensions page.
@@ -2593,16 +2775,7 @@ impl BrowserPanel {
         }
         let tab = self.tabs.remove(ix);
         self.order.retain(|t| *t != id);
-        tab.view.update(cx, |v, _| v.hide());
-        self.forget_asks(id);
-        #[cfg(target_os = "macos")]
-        {
-            self.passkeys_gone(id, cx);
-            webkit::unhook(id);
-            browser_adblock::page::remove(id);
-        }
-        #[cfg(windows)]
-        webview2::unhook(id);
+        self.let_view_go(&tab, cx);
         self.tabs_changed(cx);
         if self.tabs.is_empty() && self.waiting.is_empty() {
             self.new_tab(START_URL, window, cx);
@@ -2624,15 +2797,41 @@ impl BrowserPanel {
         self.sync_views(cx);
     }
 
+    /// Tab `tab`'s view is going (the tab closed, or it's suspended): hidden, and what its page
+    /// waited on and was hooked to let go.
+    fn let_view_go(&mut self, tab: &Tab, cx: &mut Context<Self>) {
+        let id = tab.id;
+        tab.view.update(cx, |v, _| v.hide());
+        self.forget_asks(id);
+        #[cfg(target_os = "macos")]
+        {
+            self.passkeys_gone(id, cx);
+            webkit::unhook(id);
+            browser_adblock::page::remove(id);
+        }
+        #[cfg(windows)]
+        webview2::unhook(id);
+    }
+
+    /// The tab in front was in front until now (it's going to the back, or a sweep looks).
+    fn mark_seen(&mut self) {
+        let id = self.active;
+        if let Some(tab) = self.tab_mut(id) {
+            tab.seen = Instant::now();
+        }
+    }
+
     /// Bring tab `id` to the front: a kept one waiting has its view made now.
     fn show_tab(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         if !self.waiting.iter().any(|w| w.id == id) {
             return self.activate(id, cx);
         }
         self.stop_picking(cx);
+        self.mark_seen();
         self.active = id;
         self.editing = false;
         self.extensions = None;
+        self.show_snapshot(id, cx);
         self.wake(id, window, cx);
         self.sync_views(cx);
         self.tabs_changed(cx);
@@ -2662,6 +2861,9 @@ impl BrowserPanel {
                 id,
                 kept: tab,
                 waking: false,
+                suspended: false,
+                favicon: None,
+                snapshot: None,
             });
         }
         let Some(&front) = self
@@ -2776,6 +2978,7 @@ impl BrowserPanel {
             title: t.page.title.trim().to_string(),
             zoom: t.zoom,
             history,
+            keep_awake: t.keep_awake,
         })
     }
 
@@ -3148,7 +3351,7 @@ impl BrowserPanel {
                         .map_or(0, |t| t.id)
                 };
                 let name = asks::file_name(&path);
-                self.downloads.entry(url).or_default().push_back(path);
+                self.downloads.entry(url).or_default().push_back((path, id));
                 let mut close = false;
                 if let Some(tab) = self.tab_mut(id) {
                     // The load that became the download didn't fail; a tab opened only for it
@@ -3164,7 +3367,11 @@ impl BrowserPanel {
                 self.toast(format!("Downloading {name}…"), cx);
             }
             Msg::Downloaded { url, path, ok } => {
-                let started = self.downloads.get_mut(&url).and_then(|q| q.pop_front());
+                let started = self
+                    .downloads
+                    .get_mut(&url)
+                    .and_then(|q| q.pop_front())
+                    .map(|(path, _)| path);
                 if self.downloads.get(&url).is_some_and(|q| q.is_empty()) {
                     self.downloads.remove(&url);
                 }
@@ -4638,6 +4845,19 @@ impl BrowserPanel {
         let muted = cx.theme().muted_foreground;
         let icon = if w.waking {
             Spinner::new().xsmall().color(muted).into_any_element()
+        } else if let Some((_, image)) = w.favicon.clone() {
+            // A suspended tab keeps its site's icon.
+            img(image)
+                .size(px(14.))
+                .flex_none()
+                .rounded(px(radius::TAG))
+                .with_fallback(move || {
+                    Icon::new(Lucide::Globe)
+                        .xsmall()
+                        .text_color(muted)
+                        .into_any_element()
+                })
+                .into_any_element()
         } else {
             Icon::new(Lucide::Globe)
                 .xsmall()
@@ -4731,6 +4951,15 @@ impl BrowserPanel {
                     })),
             )
             .on_click(cx.listener(move |this, _, window, cx| this.show_tab(id, window, cx)))
+            // Its menu: Keep awake, Close. The page's view hides meanwhile, as for the ⋯ menu.
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    this.tab_menu = Some((id, e.position));
+                    this.sync_views(cx);
+                }),
+            )
             // Counted by the capture build's checks (a page's popup is a tab of its own on Linux).
             .test_support()
             .into_any_element()
@@ -5084,6 +5313,40 @@ impl BrowserPanel {
                     }
                 }
             }
+            // `sweep [pressure]`: look for idle tabs as if the idle window had passed for every
+            // tab, or as the system's memory pressure does (`suspend`), without waiting.
+            "sweep" => {
+                let pressure = arg.trim() == "pressure";
+                let now = if pressure {
+                    Instant::now()
+                } else {
+                    Instant::now() + suspend::IDLE
+                };
+                self.sweep(now, pressure, cx);
+            }
+            // `pressure`: the system's report, through the same path (`memory_pressure`).
+            "pressure" => crate::memory_pressure::report(),
+            // `keep-awake <n> on|off`: the n-th tab of the strip's menu item.
+            "keep-awake" => {
+                let (n, on) = arg.trim().split_once(' ').unwrap_or((arg.trim(), "on"));
+                let n: usize = n.parse()?;
+                let id = *self
+                    .strip_ids()
+                    .get(n)
+                    .ok_or_else(|| anyhow::anyhow!("browser keep-awake: no tab {n}"))?;
+                self.set_keep_awake(id, on != "off", cx);
+            }
+            // `tab-menu <n>`: the n-th tab's menu, as a right-click opens it.
+            "tab-menu" => {
+                let n: usize = arg.trim().parse()?;
+                let id = *self
+                    .strip_ids()
+                    .get(n)
+                    .ok_or_else(|| anyhow::anyhow!("browser tab-menu: no tab {n}"))?;
+                let at = self.area.get().origin + point(px(40.), px(-8.));
+                self.tab_menu = Some((id, at));
+                self.sync_views(cx);
+            }
             _ => anyhow::bail!("browser: {cmd}?"),
         }
         Ok(())
@@ -5160,6 +5423,12 @@ impl BrowserPanel {
                     "label": t.page.label(),
                     "opener": t.opener,
                     "sheet": t.sheet.map(|(w, h)| [w, h]),
+                    "keep_awake": t.keep_awake,
+                    // WebView2 suspended its page (Windows: the view stays).
+                    "asleep": Self::asleep(t),
+                    "idle_secs": t.seen.elapsed().as_secs(),
+                    // Why it keeps its page, as far as the panel knows (`suspend::Hold`).
+                    "hold": self.hold(t, cx).map(|h| format!("{h:?}")),
                 });
                 // What its view's content controller sends each new web process of its pages.
                 #[cfg(target_os = "macos")]
@@ -5175,7 +5444,16 @@ impl BrowserPanel {
                 "title": w.kept.title,
                 "history": w.kept.history.is_some(),
                 "waking": w.waking,
+                // Suspended for being idle (not kept from the last launch), with a picture.
+                "suspended": w.suspended,
+                "snapshot": w.snapshot.as_ref().map(|j| j.len()),
+                "favicon": w.favicon.is_some(),
+                "keep_awake": w.kept.keep_awake,
             })).collect::<Vec<_>>(),
+            // A waking tab's picture on show in the page's place, until its page paints.
+            "snapshot_shown": self.snapshot_shown.as_ref().map(|(id, _)| *id),
+            "suspending": self.suspending.iter().copied().collect::<Vec<_>>(),
+            "suspend_on": self.suspends(cx),
             "strip": self.strip_ids(),
             // Keeping the tabs between launches: this Browser does, and the switch is on.
             "keeper": self.keeper,
@@ -5484,12 +5762,379 @@ pub fn loading_line(still: bool, ember: Hsla) -> impl IntoElement {
         .child(bar)
 }
 
+/// What `rx` hands over within `within`, else `None`.
+async fn recv_within<T: Send + 'static>(
+    exec: &BackgroundExecutor,
+    rx: async_channel::Receiver<T>,
+    within: Duration,
+) -> Option<T> {
+    let (tx, out) = async_channel::bounded::<Option<T>>(1);
+    let late = tx.clone();
+    exec.spawn(async move {
+        if let Ok(v) = rx.recv().await {
+            let _ = tx.try_send(Some(v));
+        }
+    })
+    .detach();
+    let timer = exec.timer(within);
+    exec.spawn(async move {
+        timer.await;
+        let _ = late.try_send(None);
+    })
+    .detach();
+    out.recv().await.ok().flatten()
+}
+
+/// Suspending idle tabs (`suspend`): which go, their pictures, and waking them.
+impl BrowserPanel {
+    /// Look for tabs gone idle every `suspend::SWEEP_EVERY`.
+    fn idle_sweeps(cx: &mut Context<Self>) -> Task<()> {
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(suspend::SWEEP_EVERY)
+                    .await;
+                if this
+                    .update(cx, |this, cx| this.sweep(Instant::now(), false, cx))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        })
+    }
+
+    /// All but the last few background tabs go each time the system says memory is short.
+    fn pressure_sweeps(cx: &mut Context<Self>) -> Task<()> {
+        let heard = crate::memory_pressure::subscribe();
+        cx.spawn(async move |this, cx| {
+            while heard.recv().await.is_ok() {
+                if this
+                    .update(cx, |this, cx| this.sweep(Instant::now(), true, cx))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        })
+    }
+
+    /// Whether tabs are suspended at all (Settings › Tools & MCP › Browser).
+    fn suspends(&self, cx: &App) -> bool {
+        !self.workspace.read(cx).settings.browser.suspend_tabs_off
+    }
+
+    /// Suspend the tabs `suspend::choose` picks as of `now` (`pressure`: the system is short of
+    /// memory). Nothing while the switch is off or an agent drives the Browser.
+    fn sweep(&mut self, now: Instant, pressure: bool, cx: &mut Context<Self>) {
+        if !self.suspends(cx) || self.agent.acting() {
+            return;
+        }
+        self.mark_seen();
+        let tabs: Vec<suspend::TabNow> = self
+            .tabs
+            .iter()
+            .filter(|t| !self.suspending.contains(&t.id) && !Self::asleep(t))
+            .map(|t| suspend::TabNow {
+                id: t.id,
+                seen: t.seen,
+                hold: self.hold(t, cx),
+            })
+            .collect();
+        for id in suspend::choose(&tabs, now, pressure) {
+            self.begin_suspend(id, cx);
+        }
+    }
+
+    /// Whether WebView2 already suspended tab `t`'s page (Windows; elsewhere a suspended tab
+    /// has no view, and isn't in `tabs`).
+    fn asleep(t: &Tab) -> bool {
+        #[cfg(windows)]
+        return t.suspended;
+        #[cfg(not(windows))]
+        {
+            let _ = t;
+            false
+        }
+    }
+
+    /// Why tab `t` keeps its page, as far as the panel knows (the page itself is asked last:
+    /// `suspend::PROBE_JS`).
+    fn hold(&self, t: &Tab, cx: &App) -> Option<suspend::Hold> {
+        use suspend::Hold;
+        let id = t.id;
+        let asking = self.asks.iter().any(|a| a.tab == id);
+        #[cfg(target_os = "macos")]
+        let asking = asking || self.passkey_waits(id);
+        let popup = t.sheet.is_some()
+            || t.opener.is_some_and(|o| self.tabs.iter().any(|x| x.id == o))
+            || self.tabs.iter().any(|x| x.opener == Some(id));
+        Some(if id == self.active {
+            Hold::Front
+        } else if t.keep_awake {
+            Hold::KeepAwake
+        } else if self.agent.acting() || self.agent_unseen.contains(&id) {
+            Hold::Agent
+        } else if self.downloads.values().flatten().any(|(_, tab)| *tab == id) {
+            Hold::Download
+        } else if asking {
+            Hold::Asking
+        } else if popup {
+            Hold::Popup
+        } else if !browser_tabs::keepable(&t.page.address()) {
+            Hold::NotKept
+        } else if native::plays_media(t.view.read(cx).raw()) {
+            Hold::Media
+        } else {
+            return None;
+        })
+    }
+
+    /// Ask tab `id`'s page whether it can go, take its picture (macOS), then suspend it
+    /// (`finish_suspend`), unless it came to the front or got a hold meanwhile.
+    fn begin_suspend(&mut self, id: u64, cx: &mut Context<Self>) {
+        let Some(tab) = self.tabs.iter().find(|t| t.id == id) else {
+            return;
+        };
+        let (tx, answer) = async_channel::bounded::<String>(1);
+        let asked = tab
+            .view
+            .read(cx)
+            .raw()
+            .evaluate_script_with_callback(suspend::PROBE_JS, move |raw| {
+                let _ = tx.try_send(raw);
+            });
+        if asked.is_err() {
+            return;
+        }
+        self.suspending.insert(id);
+        let points = f32::from(self.area.get().size.width);
+        self._tasks.retain(|t| !t.is_ready());
+        self._tasks.push(cx.spawn(async move |this, cx| {
+            let exec = cx.background_executor().clone();
+            let said = recv_within(&exec, answer, suspend::PROBE_WAIT)
+                .await
+                .and_then(|raw| suspend::probe_answer(&raw));
+            // Free to go: its picture first, while the page is still there.
+            let picture = match said {
+                Some(None) => this.update(cx, |this, cx| this.picture(id, cx)).ok().flatten(),
+                _ => None,
+            };
+            let picture = match picture {
+                Some(rx) => recv_within(&exec, rx, suspend::SNAPSHOT_WAIT)
+                    .await
+                    .flatten(),
+                None => None,
+            };
+            let jpeg = match picture {
+                Some(bytes) => {
+                    exec.spawn(async move { suspend::encode_snapshot(&bytes, points) })
+                        .await
+                }
+                None => None,
+            };
+            let _ = this.update(cx, |this, cx| {
+                this.suspending.remove(&id);
+                match said {
+                    Some(None) => this.finish_suspend(id, jpeg, cx),
+                    Some(Some(hold)) => {
+                        tracing::debug!("browser: tab {id} stays awake ({hold:?})")
+                    }
+                    None => tracing::debug!("browser: tab {id}'s page didn't answer; it stays"),
+                }
+            });
+        }));
+    }
+
+    /// A picture of tab `id`'s page as it is now (macOS; elsewhere none is kept: Windows keeps
+    /// the page itself, and WebKitGTK's isn't wired up).
+    fn picture(
+        &self,
+        id: u64,
+        cx: &App,
+    ) -> Option<async_channel::Receiver<Option<Vec<u8>>>> {
+        #[cfg(target_os = "macos")]
+        {
+            let tab = self.tabs.iter().find(|t| t.id == id)?;
+            Some(native::picture(tab.view.read(cx).raw()))
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = (id, cx);
+            None
+        }
+    }
+
+    /// Suspend tab `id` now, if it still may go: on Windows WebView2 suspends its page; elsewhere
+    /// its view goes and it waits as a kept tab does, with `jpeg` (its picture) to show as it
+    /// wakes.
+    fn finish_suspend(&mut self, id: u64, jpeg: Option<Vec<u8>>, cx: &mut Context<Self>) {
+        let Some(ix) = self.tabs.iter().position(|t| t.id == id) else {
+            return;
+        };
+        if !self.suspends(cx) || self.hold(&self.tabs[ix], cx).is_some() {
+            return;
+        }
+        #[cfg(windows)]
+        {
+            let _ = jpeg;
+            let tab = &mut self.tabs[ix];
+            native::try_suspend(tab.view.read(cx).raw(), id);
+            tab.suspended = true;
+        }
+        #[cfg(not(windows))]
+        {
+            let t = &self.tabs[ix];
+            let Some(kept) = self.keep_tab(t, cx) else {
+                return;
+            };
+            let favicon = t.page.favicon_url.clone().zip(t.page.favicon.clone());
+            // The strip keeps its order with the tab out of `tabs` (`strip_ids`).
+            self.order = self.strip_ids();
+            let tab = self.tabs.remove(ix);
+            self.let_view_go(&tab, cx);
+            drop(tab);
+            self.waiting.push(Waiting {
+                id,
+                kept,
+                waking: false,
+                suspended: true,
+                favicon,
+                snapshot: jpeg.map(Arc::from),
+            });
+            tracing::info!(
+                "browser: suspended an idle tab ({} awake, {} suspended or waiting)",
+                self.tabs.len(),
+                self.waiting.len()
+            );
+            self.sync_views(cx);
+            self.tabs_changed(cx);
+        }
+    }
+
+    /// Tab `id` is waking in front: its picture, if it has one, stands in for its page until
+    /// the page paints (`render` lets it go then).
+    fn show_snapshot(&mut self, id: u64, cx: &mut Context<Self>) {
+        let Some(jpeg) = self
+            .waiting
+            .iter()
+            .find(|w| w.id == id)
+            .and_then(|w| w.snapshot.clone())
+        else {
+            return;
+        };
+        let decoded = cx.background_spawn(async move { suspend::decode_snapshot(&jpeg) });
+        self._tasks.push(cx.spawn(async move |this, cx| {
+            let Some(image) = decoded.await else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| {
+                let painted = this.tabs.iter().any(|t| t.id == id && t.page.ready);
+                if this.active == id && !painted {
+                    if let Some((_, old)) = this.snapshot_shown.replace((id, Arc::new(image))) {
+                        this.stale_snapshots.push(old);
+                    }
+                    cx.notify();
+                }
+            });
+        }));
+    }
+
+    /// The strip's menu for tab `id` (right-click): Keep awake, and Close.
+    fn tab_menu_view(&self, id: u64, at: Point<Pixels>, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme().clone();
+        let awake = self
+            .tabs
+            .iter()
+            .find(|t| t.id == id)
+            .map(|t| t.keep_awake)
+            .or_else(|| {
+                self.waiting
+                    .iter()
+                    .find(|w| w.id == id)
+                    .map(|w| w.kept.keep_awake)
+            })
+            .unwrap_or(false);
+        let muted = theme.muted_foreground;
+        let menu = v_flex()
+            .id("browser-tab-menu")
+            .occlude()
+            .min_w(px(200.))
+            .p(px(4.))
+            .rounded(px(fluent::control(radius::CARD)))
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.popover)
+            .shadow_md()
+            .text_size(to_rems(text::LABEL))
+            .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_tab_menu(cx)))
+            .child(
+                ui::menu_row("browser-tab-keep-awake", false, cx)
+                    .child(Icon::new(Lucide::Coffee).small().text_color(muted))
+                    .child(div().flex_1().child("Keep awake"))
+                    .when(awake, |el| el.child(Icon::new(IconName::Check).small()))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.set_keep_awake(id, !awake, cx);
+                        this.close_tab_menu(cx);
+                    })),
+            )
+            .child(
+                ui::menu_row("browser-tab-menu-close", false, cx)
+                    .child(Icon::new(IconName::Close).small().text_color(muted))
+                    .child(div().flex_1().child("Close tab"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.close_tab_menu(cx);
+                        this.close_tab(id, window, cx);
+                    })),
+            );
+        deferred(anchored().position(at).snap_to_window().child(menu))
+            .with_priority(1)
+            .into_any_element()
+    }
+
+    fn close_tab_menu(&mut self, cx: &mut Context<Self>) {
+        if self.tab_menu.take().is_some() {
+            self.sync_views(cx);
+        }
+    }
+
+    /// The tab menu's **Keep awake**: tab `id` (made, or waiting) is never suspended while it's on.
+    fn set_keep_awake(&mut self, id: u64, on: bool, cx: &mut Context<Self>) {
+        if let Some(tab) = self.tab_mut(id) {
+            tab.keep_awake = on;
+        } else if let Some(w) = self.waiting.iter_mut().find(|w| w.id == id) {
+            w.kept.keep_awake = on;
+        }
+        self.tabs_changed(cx);
+        cx.notify();
+    }
+}
+
 impl Render for BrowserPanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_theme(cx);
         self.sync_scheme(cx);
         // A new tab, or the interface zoomed since: the pages grow with it.
         self.apply_zoom(cx);
+        self.scale = window.scale_factor();
+        // A waking tab's picture goes once its page paints (or another tab is in front).
+        let painted = |p: &Self, id: u64| p.tabs.iter().any(|t| t.id == id && t.page.ready);
+        if self
+            .snapshot_shown
+            .as_ref()
+            .is_some_and(|(id, _)| *id != self.active || painted(self, *id))
+            && let Some((_, old)) = self.snapshot_shown.take()
+        {
+            self.stale_snapshots.push(old);
+        }
+        for old in self.stale_snapshots.drain(..) {
+            let _ = window.drop_image(old);
+        }
+        let snapshot = self.snapshot_shown.as_ref().map(|(_, image)| image.clone());
+        let tab_menu = self
+            .tab_menu
+            .filter(|(id, _)| self.strip_ids().contains(id))
+            .map(|(id, at)| self.tab_menu_view(id, at, cx));
         let theme = cx.theme().clone();
         if self.unavailable && self.tabs.is_empty() {
             // Windows 11 ships the WebView2 runtime, but it can be removed (and older systems lack it).
@@ -5715,7 +6360,7 @@ impl Render for BrowserPanel {
                             .absolute()
                             .size_full(),
                     )
-                    .when(blank, |el| {
+                    .when(blank && snapshot.is_none(), |el| {
                         el.child(
                             super::empty("Search or enter an address", cx)
                                 .absolute()
@@ -5723,8 +6368,28 @@ impl Render for BrowserPanel {
                                 .left_0(),
                         )
                     })
+                    // A suspended tab waking: its page as it was, at one pixel a point.
+                    .when_some(snapshot.filter(|_| blank), |el, image| {
+                        let size = image.size(0);
+                        el.child(
+                            div()
+                                .id("browser-snapshot")
+                                .absolute()
+                                .top_0()
+                                .left_0()
+                                .size_full()
+                                .overflow_hidden()
+                                .child(
+                                    img(image)
+                                        .w(px(size.width.0 as f32))
+                                        .h(px(size.height.0 as f32)),
+                                )
+                                .test_support(),
+                        )
+                    })
                     .children(page),
             )
+            .children(tab_menu)
             .into_any_element()
     }
 }

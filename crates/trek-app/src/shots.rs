@@ -1322,7 +1322,7 @@ async fn browser(
     let panel = panel
         .ok_or_else(|| anyhow::anyhow!("browser: the Browser tool isn't open (tools browser)"))?;
     match cmd {
-        "new-tab" | "tab-at" | "only" => main.update(cx, |_, window, cx| {
+        "new-tab" | "tab-at" | "only" | "sweep" | "pressure" | "keep-awake" | "tab-menu" => main.update(cx, |_, window, cx| {
             panel.update(cx, |p, cx| p.shots_in_window(cmd, rest, window, cx))
         })?,
         // `browser reopen`: close the Browser tool and open it again, as a relaunch brings it
@@ -1475,6 +1475,35 @@ async fn browser(
                         state["waiting"].as_array().map(Vec::len) == n.parse().ok(),
                         "browser expect: not {n} tabs waiting ({})",
                         state["waiting"]
+                    ),
+                    // Tabs suspended for being idle (`suspend`), and how many of them have a
+                    // picture of their page kept.
+                    // Windows keeps a suspended tab's view, its page asleep (`asleep`).
+                    ("suspended", n) => {
+                        let count = |key: &str, flag: &str| {
+                            state[key].as_array().map_or(0, |tabs| {
+                                tabs.iter().filter(|t| t[flag] == true).count()
+                            })
+                        };
+                        let have = count("waiting", "suspended") + count("all_tabs", "asleep");
+                        anyhow::ensure!(
+                            Some(have) == n.parse().ok(),
+                            "browser expect: {have} tabs suspended, not {n} ({}; {})",
+                            state["waiting"],
+                            state["all_tabs"]
+                        )
+                    }
+                    ("pictures", n) => anyhow::ensure!(
+                        state["waiting"].as_array().map(|w| {
+                            w.iter().filter(|t| t["snapshot"].is_u64()).count()
+                        }) == n.parse().ok(),
+                        "browser expect: not {n} suspended tabs with a picture ({})",
+                        state["waiting"]
+                    ),
+                    // The tab in front is waking with its page's picture standing in.
+                    ("snapshot", _) => anyhow::ensure!(
+                        state["snapshot_shown"].is_u64(),
+                        "browser expect: no picture on show ({url})"
                     ),
                     // The tab in front shows an address with that in it.
                     ("front", part) => anyhow::ensure!(

@@ -792,6 +792,11 @@ impl BrowserPanel {
         cx.notify();
     }
 
+    /// Whether tab `tab`'s page waits on a passkey (or Touch ID for one): it isn't suspended.
+    pub(super) fn passkey_waits(&self, tab: u64) -> bool {
+        self.passkeys.iter().any(|a| a.tab == tab)
+    }
+
     /// Tab `tab`'s page is going (a new page, or the tab closed): what it asked for is over.
     pub(super) fn passkeys_gone(&mut self, tab: u64, cx: &mut Context<Self>) {
         self.passkeys_end(|a| a.tab == tab, cx);
