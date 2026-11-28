@@ -6336,6 +6336,24 @@ impl Workspace {
     }
 
     fn apply_agent_events(&mut self, id: &str, events: Vec<AgentEvent>, cx: &mut Context<Self>) {
+        // A session ended for being idle (`reap_idle_sessions`) has nothing to say to its thread:
+        // its exit, or a complaint about being stopped, only lets its orchestration key go. No
+        // row, no redraw: nothing on screen changes.
+        if self
+            .live
+            .get(id)
+            .is_some_and(|l| l.reaped && l.commands.is_none() && l.turn_started.is_none())
+        {
+            for e in &events {
+                if let AgentEvent::Error(e) = e {
+                    tracing::info!("idle session of thread {id} said as it ended: {e}");
+                }
+            }
+            if events.iter().any(|e| matches!(e, AgentEvent::Exited)) {
+                self.retire_ipc_session(id);
+            }
+            return;
+        }
         // An advising sub-agent's requests are declined before anyone sees them, and an asking
         // chat's requests to change things.
         let events = self.screen_advice(id, events);

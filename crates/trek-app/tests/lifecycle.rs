@@ -541,8 +541,17 @@ fn idle_sessions_end_after_ninety_seconds_and_resume_on_the_next_message() {
         idle_for(&trek, cx, 80);
         assert!(alive(&trek, cx, &idle), "80 s: kept");
         assert_eq!(why_kept(&trek, cx, &idle), Some(Keep::Recent));
+        let revision =
+            |trek: &Trek, cx: &TestAppContext| trek.read(cx, |ws, _| ws.live[&idle].revision);
+        let before = revision(&trek, cx);
         idle_for(&trek, cx, 15);
         assert!(!alive(&trek, cx, &idle), "95 s: ended");
+        // Its session's exit, once it has come in, changes nothing in the thread.
+        for _ in 0..40 {
+            cx.run_until_parked();
+            cx.background_executor.timer(Duration::from_millis(5)).await;
+        }
+        assert_eq!(revision(&trek, cx), before, "{:?}", trek.items(cx, &idle));
         assert!(alive(&trek, cx, &busy), "a running turn keeps its session");
         assert_eq!(why_kept(&trek, cx, &busy), Some(Keep::Turn));
 
