@@ -37,6 +37,7 @@ pub fn report() {
 
 #[cfg(target_os = "macos")]
 fn watch() {
+    use objc2::runtime::AnyObject;
     use std::ffi::c_void;
     #[repr(C)]
     struct SourceType {
@@ -48,7 +49,7 @@ fn watch() {
             kind: *const SourceType,
             handle: usize,
             mask: usize,
-            queue: *mut c_void,
+            queue: *mut AnyObject,
         ) -> *mut c_void;
         fn dispatch_set_context(object: *mut c_void, context: *mut c_void);
         fn dispatch_source_set_event_handler_f(
@@ -57,7 +58,8 @@ fn watch() {
         );
         fn dispatch_source_get_data(source: *mut c_void) -> usize;
         fn dispatch_resume(object: *mut c_void);
-        fn dispatch_get_global_queue(identifier: isize, flags: usize) -> *mut c_void;
+        // As `test_display` declares it (one signature for the crate).
+        fn dispatch_get_global_queue(identifier: isize, flags: usize) -> *mut AnyObject;
     }
     const WARN: usize = 0x2;
     const CRITICAL: usize = 0x4;

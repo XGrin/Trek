@@ -23,6 +23,11 @@ pub const KEEP_UNDER_PRESSURE: usize = 3;
 /// How often the Browser looks for tabs gone idle.
 pub const SWEEP_EVERY: Duration = Duration::from_secs(30);
 
+/// Tabs being suspended at once (their page asked, their picture taken); the rest wait their
+/// turn, so a sweep of many tabs doesn't hold many pictures at once or keep WebKit from
+/// drawing any of them in time.
+pub const AT_ONCE: usize = 4;
+
 /// How long a page has to answer [`PROBE_JS`]: one that doesn't keeps its page this time.
 pub const PROBE_WAIT: Duration = Duration::from_secs(2);
 

@@ -1325,6 +1325,8 @@ pub struct BrowserPanel {
     save_due: bool,
     /// Tabs being suspended (`begin_suspend`): their page asked, their picture taken.
     suspending: HashSet<u64>,
+    /// Tabs a sweep chose, waiting their turn (`suspend::AT_ONCE` at a time).
+    suspend_queue: std::collections::VecDeque<u64>,
     /// The picture of a suspended tab waking in front, until its page paints (`show_tab`).
     snapshot_shown: Option<(u64, Arc<RenderImage>)>,
     /// Pictures no longer shown, for `render` to free (their textures are the window's).
@@ -2132,6 +2134,7 @@ impl BrowserPanel {
             agent_unseen: HashSet::new(),
             save_due: false,
             suspending: HashSet::new(),
+            suspend_queue: Default::default(),
             snapshot_shown: None,
             stale_snapshots: vec![],
             tab_menu: None,
@@ -2634,6 +2637,8 @@ impl BrowserPanel {
             .iter()
             .position(|w| w.id == id)
             .map(|ix| self.waiting.remove(ix));
+        // A suspended tab's picture stands in for its page meanwhile: the view waits for the page.
+        let pictured = kept.as_ref().is_some_and(|w| w.snapshot.is_some());
         if self.waiting.is_empty() {
             self.order.clear();
         }
@@ -2701,11 +2706,11 @@ impl BrowserPanel {
         // An ad blocker imported before this Browser had a view installs into this one.
         #[cfg(windows)]
         self.sync_adblock(cx);
-        // Reveal after a moment even if the first load never reports in.
+        // Reveal after a moment even if the first load never reports in (longer behind a picture,
+        // which shows the page as it was: a view shown before its page paints would be blank).
+        let reveal_after = Duration::from_millis(if pictured { 8000 } else { 1500 });
         self._tasks.push(cx.spawn(async move |this, cx| {
-            cx.background_executor()
-                .timer(Duration::from_millis(1500))
-                .await;
+            cx.background_executor().timer(reveal_after).await;
             let _ = this.update(cx, |this, cx| {
                 if let Some(tab) = this.tab_mut(id).filter(|t| !t.page.ready) {
                     tab.page.ready = true;
@@ -5454,6 +5459,8 @@ impl BrowserPanel {
             "snapshot_shown": self.snapshot_shown.as_ref().map(|(id, _)| *id),
             "suspending": self.suspending.iter().copied().collect::<Vec<_>>(),
             "suspend_on": self.suspends(cx),
+            // The strip's menu, for which tab (right-click).
+            "tab_menu": self.tab_menu.map(|(id, _)| id),
             "strip": self.strip_ids(),
             // Keeping the tabs between launches: this Browser does, and the switch is on.
             "keeper": self.keeper,
@@ -5842,6 +5849,18 @@ impl BrowserPanel {
             })
             .collect();
         for id in suspend::choose(&tabs, now, pressure) {
+            if !self.suspend_queue.contains(&id) {
+                self.suspend_queue.push_back(id);
+            }
+        }
+        self.next_suspensions(cx);
+    }
+
+    /// Start suspending the tabs waiting their turn, `suspend::AT_ONCE` at a time.
+    fn next_suspensions(&mut self, cx: &mut Context<Self>) {
+        while self.suspending.len() < suspend::AT_ONCE
+            && let Some(id) = self.suspend_queue.pop_front()
+        {
             self.begin_suspend(id, cx);
         }
     }
@@ -5850,7 +5869,9 @@ impl BrowserPanel {
     /// has no view, and isn't in `tabs`).
     fn asleep(t: &Tab) -> bool {
         #[cfg(windows)]
-        return t.suspended;
+        {
+            t.suspended
+        }
         #[cfg(not(windows))]
         {
             let _ = t;
@@ -5935,6 +5956,7 @@ impl BrowserPanel {
             };
             let _ = this.update(cx, |this, cx| {
                 this.suspending.remove(&id);
+                this.next_suspensions(cx);
                 match said {
                     Some(None) => this.finish_suspend(id, jpeg, cx),
                     Some(Some(hold)) => {
@@ -6076,7 +6098,8 @@ impl BrowserPanel {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.set_keep_awake(id, !awake, cx);
                         this.close_tab_menu(cx);
-                    })),
+                    }))
+                    .test_support(),
             )
             .child(
                 ui::menu_row("browser-tab-menu-close", false, cx)
@@ -6085,8 +6108,10 @@ impl BrowserPanel {
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.close_tab_menu(cx);
                         this.close_tab(id, window, cx);
-                    })),
-            );
+                    }))
+                    .test_support(),
+            )
+            .test_support();
         deferred(anchored().position(at).snap_to_window().child(menu))
             .with_priority(1)
             .into_any_element()
