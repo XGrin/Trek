@@ -1,0 +1,31 @@
+# Trek
+
+> Trek is a free, open-source app for Mac, Windows and Linux that runs your coding agents side by side: Claude Code, Codex, OpenCode, Cursor, Copilot, API and local models. When one needs you, it finds you, at your desk or on your phone.
+
+Licensed Apache-2.0. No account and no Trek server: threads, keys and settings stay on your computer.
+
+## Get Trek
+
+- [Latest release (macOS, Windows, Linux)](https://github.com/dokyit/Trek/releases/latest)
+- [Source code and README](https://github.com/dokyit/Trek)
+- [Install notes](https://github.com/dokyit/Trek#install)
+
+## What it does
+
+- Your CLI agents, with the logins you already have
+- API and local models, with keys in the system keychain
+- Agents consult agents: Codex reviews Claude's plan, and back
+- One inbox: running and waiting threads on top
+- Undo any turn: edit, retry or fork, and files roll back too
+- Imports your Claude Code, Codex and OpenCode history
+- Changes per turn, worktrees, pull request cards, a built-in editor and a terminal
+- A Browser agents can drive, an iOS Simulator mirror (macOS), and opt-in computer use
+- Trek for iPhone: answer approvals away from your desk
+- Start and follow threads on your other machines
+- Built in Rust and GPUI, drawn on the GPU
+
+## Pages
+
+- [Home](https://trekdesktop.com/)
+- [Privacy](https://trekdesktop.com/privacy/)
+- [Terms](https://trekdesktop.com/terms/)
