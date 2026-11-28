@@ -679,6 +679,61 @@ macos = "crates/trek-app/tests/composer.rs::a_running_ollama_with_no_models_is_o
 windows = "crates/trek-app/tests/composer.rs::a_running_ollama_with_no_models_is_on_the_rail_and_a_pulled_model_shows"
 linux = "crates/trek-app/tests/composer.rs::a_running_ollama_with_no_models_is_on_the_rail_and_a_pulled_model_shows"
 
+[[feature]]
+id = "idle-agent-processes"
+area = "Agents"
+what = "An idle thread's agent process gives its memory back, and the next message picks up the same conversation"
+macos = "yes"
+windows = "yes"
+linux = "yes"
+live_skip = "It takes 90 s of quiet to see (`idle_sessions::IDLE_SESSION`): the tests run that on the executor's clock, the same on every platform, and the scripted mock resumes its conversation as Claude Code does."
+how = { macos = "The same everywhere: a thread whose session has been quiet 90 s with nothing waiting on it (no turn, background work, own or Trek sub-agents, question or approval, held message) has its CLI ended, on screen or not (`Workspace::reap_idle_sessions`, every 10 s). Its next message, or typing one, starts it again on the same session: Claude Code with --resume, Codex with thread/resume, an ACP agent with session/load. An ACP agent that can't load a session, and Direct (in Trek, with no session of its own), are kept alive (`trek_agents::Reopens`). What a session says as it starts isn't shown twice.", windows = "The same everywhere." }
+note = "Measured 2026-11-28 with the benchmark's trek_real10.py (real Claude Code, 10 threads, 4 streaming): see the pull request. Trek used to keep a thread's CLI 5 to 15 minutes, and a thread on screen for good."
+code = ["crates/trek-app/src/idle_sessions.rs", "crates/trek-app/src/workspace.rs", "crates/trek-agents/src/lib.rs", "crates/trek-agents/src/acp.rs"]
+tests = ["crates/trek-app/src/idle_sessions.rs", "crates/trek-app/tests/lifecycle.rs", "crates/trek-app/tests/background.rs", "crates/trek-agents/src/lib.rs", "crates/trek-agents/src/acp.rs"]
+
+[[feature.promise]]
+what = "A session quiet 90 s is ended, on screen or not, and the next message resumes the same conversation"
+macos = "crates/trek-app/tests/lifecycle.rs::idle_sessions_end_after_ninety_seconds_and_resume_on_the_next_message"
+windows = "crates/trek-app/tests/lifecycle.rs::idle_sessions_end_after_ninety_seconds_and_resume_on_the_next_message"
+linux = "crates/trek-app/tests/lifecycle.rs::idle_sessions_end_after_ninety_seconds_and_resume_on_the_next_message"
+
+[[feature.promise]]
+what = "Background work, a question waiting, a running turn or sub-agents working for it keep a session"
+macos = "crates/trek-app/tests/lifecycle.rs::nothing_that_waits_on_a_session_lets_it_go"
+windows = "crates/trek-app/tests/lifecycle.rs::nothing_that_waits_on_a_session_lets_it_go"
+linux = "crates/trek-app/tests/lifecycle.rs::nothing_that_waits_on_a_session_lets_it_go"
+
+[[feature.promise]]
+what = "The first messages after an idle stop reach the agent whole and in order, and its start-up notes aren't shown twice"
+macos = "crates/trek-app/tests/lifecycle.rs::the_first_messages_after_an_idle_stop_go_whole_and_in_order"
+windows = "crates/trek-app/tests/lifecycle.rs::the_first_messages_after_an_idle_stop_go_whole_and_in_order"
+linux = "crates/trek-app/tests/lifecycle.rs::the_first_messages_after_an_idle_stop_go_whole_and_in_order"
+
+[[feature.promise]]
+what = "Typing a message keeps a session, and starts one that was ended before the message goes"
+macos = "crates/trek-app/tests/lifecycle.rs::typing_keeps_a_session_and_starts_one_that_went"
+windows = "crates/trek-app/tests/lifecycle.rs::typing_keeps_a_session_and_starts_one_that_went"
+linux = "crates/trek-app/tests/lifecycle.rs::typing_keeps_a_session_and_starts_one_that_went"
+
+[[feature.promise]]
+what = "A parent keeps its session while Trek's sub-agent works for it"
+macos = "crates/trek-app/tests/background.rs::a_parent_keeps_its_session_while_its_sub_agent_works"
+windows = "crates/trek-app/tests/background.rs::a_parent_keeps_its_session_while_its_sub_agent_works"
+linux = "crates/trek-app/tests/background.rs::a_parent_keeps_its_session_while_its_sub_agent_works"
+
+[[feature.promise]]
+what = "Only an agent that can open its session again has it ended (an ACP agent without session/load keeps it)"
+macos = "crates/trek-agents/src/acp.rs::a_session_is_reopened_where_it_can_be_and_else_starts_from_its_recap"
+windows = "crates/trek-agents/src/acp.rs::a_session_is_reopened_where_it_can_be_and_else_starts_from_its_recap"
+linux = "crates/trek-agents/src/acp.rs::a_session_is_reopened_where_it_can_be_and_else_starts_from_its_recap"
+
+[[feature.promise]]
+what = "What keeps a session, one rule at a time"
+macos = "crates/trek-app/src/idle_sessions.rs::whatever_waits_on_the_process_keeps_it"
+windows = "crates/trek-app/src/idle_sessions.rs::whatever_waits_on_the_process_keeps_it"
+linux = "crates/trek-app/src/idle_sessions.rs::whatever_waits_on_the_process_keeps_it"
+
 # ---------- Notifications ----------
 
 [[feature]]
