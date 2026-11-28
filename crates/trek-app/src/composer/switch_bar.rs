@@ -6,6 +6,7 @@ use super::{Composer, look};
 use crate::fluent;
 use crate::scale::{radius, text};
 use crate::ui::Pill;
+use crate::ui::Tip as _;
 use crate::workspace::switching::PendingSwitch;
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -133,10 +134,7 @@ impl Composer {
                                 .flex_1()
                                 .min_w_0()
                                 .line_height(px(17.))
-                                .tooltip(move |window, cx| {
-                                    gpui_kit::component::tooltip::Tooltip::new(whole.clone())
-                                        .build(window, cx)
-                                })
+                                .tip(whole.clone())
                                 .child(
                                     div()
                                         .min_w_0()

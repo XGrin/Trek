@@ -10,6 +10,7 @@ use super::context::ContextChip;
 use super::input::AiInput;
 use super::transcript::AiTranscript;
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use crate::workspace::{IdeTab, Mode, Route, Scope, SettingsPage, Workspace, WorkspaceEvent};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Escape, Input, InputEvent, InputState};
@@ -346,10 +347,7 @@ impl AiPane {
                                             .update(cx, |ws, cx| ws.close_chat_in(&scope, ix, cx));
                                     })),
                             )
-                            .tooltip(move |window, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new(tip.clone())
-                                    .build(window, cx)
-                            })
+                            .tip(tip.clone())
                             // A double click renames the chat.
                             .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
                                 let scope = this.scope.clone();

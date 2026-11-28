@@ -15,6 +15,7 @@
 //! and `phase` inside says where the PR itself stands.
 
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 
@@ -3475,9 +3476,7 @@ fn header(
         match actions.open.clone() {
             Some(open) => b
                 .cursor_pointer()
-                .tooltip(|window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new("Open on GitHub").build(window, cx)
-                })
+                .tip("Open on GitHub")
                 .on_click(move |_, window, cx| open(window, cx))
                 .into_any_element(),
             None => b.into_any_element(),
@@ -5148,9 +5147,7 @@ fn file_chip(path: &str, resolved: Option<bool>, hue: &Hues, ink: &Ink, cx: &App
                     .text_color(hue.green.text),
             )
         })
-        .tooltip(move |window, cx| {
-            gpui_kit::component::tooltip::Tooltip::new(full.clone()).build(window, cx)
-        })
+        .tip(full.clone())
         .into_any_element()
 }
 

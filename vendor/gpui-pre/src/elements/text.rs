@@ -251,12 +251,29 @@ impl Element for Text {
     }
 }
 
+/// Trek: a run of text is read by assistive technology as a label of its words, with no id of
+/// its own (`A11yNodeBuilder::anonymous_id`), unless it has none: a separator dot, an arrow or a
+/// space says nothing.
+pub(crate) fn readable_text_role(text: &str) -> Option<accesskit::Role> {
+    text.chars()
+        .any(char::is_alphanumeric)
+        .then_some(accesskit::Role::Label)
+}
+
 impl Element for &'static str {
     type RequestLayoutState = TextLayout;
     type PrepaintState = ();
 
     fn id(&self) -> Option<ElementId> {
         None
+    }
+
+    fn a11y_role(&self) -> Option<accesskit::Role> {
+        readable_text_role(*self)
+    }
+
+    fn write_a11y_info(&self, node: &mut accesskit::Node) {
+        node.set_value(*self);
     }
 
     fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
@@ -331,6 +348,14 @@ impl Element for SharedString {
 
     fn id(&self) -> Option<ElementId> {
         None
+    }
+
+    fn a11y_role(&self) -> Option<accesskit::Role> {
+        readable_text_role(self.as_ref())
+    }
+
+    fn write_a11y_info(&self, node: &mut accesskit::Node) {
+        node.set_value(self.to_string());
     }
 
     fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
@@ -545,6 +570,14 @@ impl Element for StyledText {
 
     fn id(&self) -> Option<ElementId> {
         None
+    }
+
+    fn a11y_role(&self) -> Option<accesskit::Role> {
+        readable_text_role(self.text.as_ref())
+    }
+
+    fn write_a11y_info(&self, node: &mut accesskit::Node) {
+        node.set_value(self.text.to_string());
     }
 
     fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {

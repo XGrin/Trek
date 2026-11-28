@@ -11,6 +11,7 @@ use crate::editor::EditorView;
 use crate::fluent;
 use crate::keys::{self, Id};
 use crate::scale::{radius, text, to_rems};
+use crate::ui::Tip as _;
 use crate::workspace::Route;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
@@ -695,12 +696,7 @@ impl IdeWorkbench {
                                 .test_support()
                                 .text_size(px(text::META))
                                 .text_color(ember)
-                                .tooltip(|window, cx| {
-                                    gpui_kit::component::tooltip::Tooltip::new(
-                                        "Changed by an agent: keep or undo it in the AI side bar",
-                                    )
-                                    .build(window, cx)
-                                })
+                                .tip("Changed by an agent: keep or undo it in the AI side bar")
                                 .child("✦"),
                         )
                     })
@@ -746,13 +742,7 @@ impl IdeWorkbench {
                                             .text_color(theme.muted_foreground),
                                     ),
                             )
-                            .tooltip(|window, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new(format!(
-                                    "Close ({})",
-                                    keys::hint(Id::CloseTab)
-                                ))
-                                .build(window, cx)
-                            })
+                            .tip(format!("Close ({})", keys::hint(Id::CloseTab)))
                             // The × closes only: the tab under it isn't brought forward first.
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .on_click(cx.listener(move |this, _, window, cx| {

@@ -11,6 +11,8 @@ use crate::scale::{radius, text, to_rems};
 use crate::settings_view::{SettingsNav, SettingsView};
 use crate::sidebar::Sidebar;
 use crate::thread_view::{CardKey, ThreadView};
+use crate::ui::KeyboardReachable as _;
+use crate::ui::Tip as _;
 use crate::working_bar::WorkingBar;
 use crate::workspace::{
     EditorCommand, Route, Scope, SettingsPage, UndoAction, Workspace, WorkspaceEvent,
@@ -874,6 +876,7 @@ impl WindowTitle {
 fn mode_switch(mode: crate::workspace::Mode, cx: &App) -> impl IntoElement {
     use crate::workspace::Mode;
     let theme = cx.theme().clone();
+    let ring = crate::ui::focus_ring(cx);
     h_flex()
         .id("mode-switch")
         .test_support()
@@ -905,6 +908,7 @@ fn mode_switch(mode: crate::workspace::Mode, cx: &App) -> impl IntoElement {
                 let on = m == mode;
                 h_flex()
                     .id(id)
+                    .reachable_with(ring.clone())
                     .test_support()
                     .h_full()
                     .px(px(9.))
@@ -924,16 +928,11 @@ fn mode_switch(mode: crate::workspace::Mode, cx: &App) -> impl IntoElement {
                     })
                     .child(icon.size(px(13.)))
                     .child(label)
-                    .tooltip(move |window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(crate::keys::shared(
-                            if m == Mode::Agents {
-                                "Agents (⌥⌘E)" // keys::shared
-                            } else {
-                                "Editor (⌥⌘E)" // keys::shared
-                            },
-                        ))
-                        .build(window, cx)
-                    })
+                    .tip(crate::keys::shared(if m == Mode::Agents {
+                        "Agents (⌥⌘E)" // keys::shared
+                    } else {
+                        "Editor (⌥⌘E)" // keys::shared
+                    }))
                     .on_click(move |_, _, cx| {
                         let ws = crate::workspace::workspace_global(cx);
                         ws.update(cx, |ws, cx| ws.set_mode(m, cx));

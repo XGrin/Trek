@@ -6,6 +6,7 @@
 use super::Composer;
 use crate::fluent::{self, PillExt as _};
 use crate::scale::text;
+use crate::ui::Tip as _;
 use crate::workspace::compact_offer::CompactOffer;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, h_flex};
 use gpui_kit::*;
@@ -77,9 +78,7 @@ impl Composer {
             .cursor_pointer()
             .hover(|s| s.border_color(theme.foreground.opacity(0.16)))
             .text_size(px(text::BODY))
-            .tooltip(move |window, cx| {
-                gpui_kit::component::tooltip::Tooltip::new(why.clone()).build(window, cx)
-            })
+            .tip(why.clone())
             .child(
                 Icon::new(crate::assets::Lucide::ChevronsDownUp)
                     .size(px(12.))

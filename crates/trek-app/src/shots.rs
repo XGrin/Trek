@@ -4267,6 +4267,34 @@ fn run(ws: &Entity<Workspace>, verb: &str, arg: &str, cx: &mut App) -> anyhow::R
         }
         return Ok(());
     }
+    // `a11y-dump <file>`: the main window's accessibility tree as its last frame built it, as
+    // JSON with where in the code each node was made (debug builds), into `file` in the shot
+    // folder; it builds one from the next frame on, as a screen reader asking for it does. For
+    // finding a control a screen reader can't name (the Screen readers page of the feature map).
+    if verb == "a11y-dump" {
+        let name = arg.trim();
+        anyhow::ensure!(
+            !name.is_empty() && !name.contains(['/', '\\']),
+            "a11y-dump <file>"
+        );
+        let dir = std::env::var_os("TREK_SHOT_DIR")
+            .map(std::path::PathBuf::from)
+            .ok_or_else(|| anyhow::anyhow!("a11y-dump: no TREK_SHOT_DIR"))?;
+        let window = *cx
+            .windows()
+            .first()
+            .ok_or_else(|| anyhow::anyhow!("a11y-dump: no window"))?;
+        let json = window.update(cx, |_, window, cx| {
+            if !window.is_a11y_active() {
+                window.activate_a11y();
+            }
+            window.refresh();
+            let _ = cx;
+            window.debug_a11y_tree_json()
+        })?;
+        std::fs::write(dir.join(name), json.unwrap_or_else(|| "null".into()))?;
+        return Ok(());
+    }
     // `count-all <element id>[*] <n>[+]`: `count` over every one of Trek's windows (a thread's own,
     // the background use picture), not the main window alone.
     if verb == "count-all" {

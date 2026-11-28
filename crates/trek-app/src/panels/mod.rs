@@ -23,6 +23,7 @@ pub mod terminal_links;
 use crate::fluent;
 use crate::scale::{radius, text, to_rems};
 use crate::ui;
+use crate::ui::Tip as _;
 use crate::workspace::{PanelTool, Workspace};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::popover::Popover;
@@ -789,12 +790,7 @@ impl Render for RightPanel {
                     })
                     .when(icon_only, {
                         let label = label.clone();
-                        move |el| {
-                            el.tooltip(move |window, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new(label.clone())
-                                    .build(window, cx)
-                            })
-                        }
+                        move |el| el.tip(label.clone())
                     })
                     .child(tool_icon(t.tool).xsmall())
                     .when(!icon_only, |el| el.child(label))

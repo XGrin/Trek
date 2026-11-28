@@ -15,6 +15,7 @@
 
 use crate::assets::Lucide;
 use crate::composer::look;
+use crate::ui::Tip as _;
 use crate::workspace::{Workspace, WorkspaceEvent};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex};
@@ -520,10 +521,7 @@ fn chip_element(
             let ws = ws.clone();
             el.cursor_pointer()
                 .hover(|s| s.bg(theme.foreground.opacity(0.08)))
-                .tooltip(|window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new("Change the length")
-                        .build(window, cx)
-                })
+                .tip("Change the length")
                 .on_click(move |_, _, cx| control("length", &ws, cx))
         });
     h_flex()

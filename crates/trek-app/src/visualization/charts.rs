@@ -5,6 +5,7 @@ use super::{
     Frame, Look, format_number, format_tick, inset, readout, series_color, tone, with_unit,
 };
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use gpui_kit::component::{Icon, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -1292,9 +1293,7 @@ pub(super) fn heatmap(
                             .child(format_number(*v))
                     })
                     .on_hover(frame.on_hover(ix))
-                    .tooltip(move |window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-                    })
+                    .tip(tip.clone())
             }))
     });
     let legend_bar = if diverging {
@@ -1422,10 +1421,7 @@ pub(super) fn treemap(items: &[TreemapItem], frame: &Frame, cx: &App) -> AnyElem
                         .opacity(frame.presence(ix).max(0.45))
                         .overflow_hidden()
                         .on_hover(frame.on_hover(ix))
-                        .tooltip(move |window, cx| {
-                            gpui_kit::component::tooltip::Tooltip::new(tip.clone())
-                                .build(window, cx)
-                        })
+                        .tip(tip.clone())
                         .when(tw > 54. && th > 30., |el| {
                             el.child(
                                 div()

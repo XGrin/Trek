@@ -13,6 +13,7 @@
 
 use crate::fluent::{self, PillExt as _};
 use crate::scale::{radius, text, to_rems};
+use crate::ui::Tip as _;
 use crate::workspace::Workspace;
 use gpui_kit::component::input::{
     Input, InputEvent, InputState, Redo, Textarea, TextareaState, Undo,
@@ -942,9 +943,7 @@ impl NotesView {
                         )
                 })
                 .hover(|s| s.border_color(theme.foreground.opacity(0.5)))
-                .tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(name).build(window, cx)
-                })
+                .tip(name)
                 .on_click(move |_, window, cx| {
                     me.update(cx, |this, cx| {
                         this.colors_open = false;
@@ -1216,9 +1215,7 @@ impl NotesView {
                             } else {
                                 theme.muted_foreground
                             }))
-                            .tooltip(move |window, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new(tip).build(window, cx)
-                            })
+                            .tip(tip)
                             .on_click(move |_, window, cx| pick(value, window, cx))
                     }),
             )
@@ -1398,6 +1395,7 @@ impl Render for NotesView {
         let dir = notes::notes_dir();
         let me = cx.entity().downgrade();
         let textarea = Textarea::new(&self.editor)
+            .aria_label("Note")
             .appearance(false)
             .h_full()
             .on_paste(move |item, window, cx| {

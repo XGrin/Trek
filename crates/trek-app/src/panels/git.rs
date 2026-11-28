@@ -8,6 +8,7 @@ use crate::diff_review::{self, Arrive, Card, DiffReview, Draft, Nav, ReviewHost}
 use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text, to_rems};
+use crate::ui::Tip as _;
 use crate::workspace::{Scope, TurnRange, Workspace, WorkspaceEvent};
 use gpui_kit::base::ScrollbarHandle;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
@@ -1592,10 +1593,7 @@ impl GitPanel {
                         .text_size(to_rems(text::META))
                         .text_color(muted)
                         .child(format!("{base} ↑{n}"))
-                        .tooltip(move |window, cx| {
-                            gpui_kit::component::tooltip::Tooltip::new(tip.clone())
-                                .build(window, cx)
-                        }),
+                        .tip(tip.clone()),
                 )
             })
             .child(div().flex_1())

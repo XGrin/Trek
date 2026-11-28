@@ -392,7 +392,8 @@ pub fn glass_sheen(glass: Option<f32>, cx: &App) -> Option<AnyElement> {
     )
 }
 
-/// Square ghost icon button with a tooltip.
+/// Square ghost icon button with a tooltip. Its tooltip names it for a screen reader, without
+/// the shortcut (`spoken`).
 pub fn icon_button(
     id: impl Into<ElementId>,
     icon: impl Into<Icon>,
@@ -404,8 +405,43 @@ pub fn icon_button(
         .ghost()
         .small()
         .icon(icon)
+        .accessibility_label(spoken(&tooltip))
         .tooltip(crate::keys::shared(&tooltip))
 }
+
+/// A tooltip's words as a screen reader says them: without the shortcut in parentheses at its end
+/// ("Settings (⌘,)" is "Settings"), which VoiceOver reads as "command comma" and the shortcut
+/// itself already says.
+pub fn spoken(tip: &str) -> SharedString {
+    let tip = tip.trim();
+    if let Some(open) = tip.rfind(" (")
+        && tip.ends_with(')')
+    {
+        let inside = &tip[open + 2..tip.len() - 1];
+        let keys = crate::keys::has_glyphs(inside)
+            || ["Ctrl+", "Alt+", "Shift+", "Win+"]
+                .iter()
+                .any(|k| inside.contains(k));
+        if keys {
+            return SharedString::from(tip[..open].trim_end().to_string());
+        }
+    }
+    SharedString::from(tip.to_string())
+}
+
+/// A hand-built control's tooltip, which also names it for a screen reader when nothing in it has
+/// words (an icon), and is read as its help when something does (`aria_tooltip`). The tooltip
+/// itself is the kit's, as `.tooltip(|window, cx| Tooltip::new(text).build(window, cx))` draws it.
+pub trait Tip: StatefulInteractiveElement + Sized {
+    fn tip(self, text: impl Into<SharedString>) -> Self {
+        let text: SharedString = text.into();
+        self.aria_tooltip(spoken(&text)).tooltip(move |window, cx| {
+            gpui_kit::component::tooltip::Tooltip::new(text.clone()).build(window, cx)
+        })
+    }
+}
+
+impl<E: StatefulInteractiveElement> Tip for E {}
 
 /// A plain sidebar row: icon, label, optional shortcut hint.
 pub fn nav_row(
@@ -807,6 +843,7 @@ pub fn segmented<T: Copy + PartialEq + 'static, L: Into<SharedString>>(
     cx: &App,
 ) -> AnyElement {
     let theme = cx.theme().clone();
+    let ring = focus_ring(cx);
     h_flex()
         .h(px(30.))
         .p(px(2.))
@@ -824,6 +861,14 @@ pub fn segmented<T: Copy + PartialEq + 'static, L: Into<SharedString>>(
                     let on_pick = on_pick.clone();
                     div()
                         .id((id, i))
+                        // One of a set the keyboard reaches, read as a radio button.
+                        .role(Role::RadioButton)
+                        .aria_toggled(if selected {
+                            gpui_kit::accesskit::Toggled::True
+                        } else {
+                            gpui_kit::accesskit::Toggled::False
+                        })
+                        .reachable_with(ring.clone())
                         .test_support()
                         .h_full()
                         .px(px(11.))
@@ -1084,13 +1129,19 @@ fn ring_of(ring: Hsla) -> Vec<BoxShadow> {
 /// control with no fill, or a translucent one, washed over its label and hid it.
 pub trait KeyboardReachable: Sized {
     fn keyboard_reachable(self, cx: &App) -> Self;
+    /// `keyboard_reachable` with its ring given (`focus_ring`), for a control made in a closure
+    /// that can't hold the app.
+    fn reachable_with(self, ring: Vec<BoxShadow>) -> Self;
     /// Up and Down move to the control before and after, so a list can be walked by arrow keys.
     fn arrow_walk(self) -> Self;
 }
 
 impl KeyboardReachable for Stateful<Div> {
     fn keyboard_reachable(self, cx: &App) -> Self {
-        let ring = focus_ring(cx);
+        self.reachable_with(focus_ring(cx))
+    }
+
+    fn reachable_with(self, ring: Vec<BoxShadow>) -> Self {
         self.focusable()
             .tab_stop(true)
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
@@ -1117,6 +1168,8 @@ impl RenderOnce for Pill {
         let theme = cx.theme();
         h_flex()
             .id(self.id)
+            // A button to a screen reader, also when a popover takes its clicks (no `on_click`).
+            .role(Role::Button)
             .keyboard_reachable(cx)
             .test_support()
             .h(px(28.))
@@ -1145,11 +1198,7 @@ impl RenderOnce for Pill {
             .when(!self.flexible, |el| el.flex_none())
             .overflow_hidden()
             .children(self.children)
-            .when_some(self.tooltip, |el, t| {
-                el.tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(t.clone()).build(window, cx)
-                })
-            })
+            .when_some(self.tooltip, |el, t| el.tip(t))
             .when_some(self.on_click, |el, f| {
                 el.on_click(move |e, w, cx| f(e, w, cx))
             })
@@ -1163,6 +1212,8 @@ impl Pill {
         let (fill, hover, pressed) = (look::chip_fill(cx), look::chip_hover(cx), look::pressed(cx));
         h_flex()
             .id(self.id)
+            // A button to a screen reader, also when a popover takes its clicks (no `on_click`).
+            .role(Role::Button)
             .keyboard_reachable(cx)
             .test_support()
             .h(px(look::CONTROL))
@@ -1190,11 +1241,7 @@ impl Pill {
             .when(!self.flexible, |el| el.flex_none())
             .overflow_hidden()
             .children(self.children)
-            .when_some(self.tooltip, |el, t| {
-                el.tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(t.clone()).build(window, cx)
-                })
-            })
+            .when_some(self.tooltip, |el, t| el.tip(t))
             .when_some(self.on_click, |el, f| {
                 el.on_click(move |e, w, cx| f(e, w, cx))
             })

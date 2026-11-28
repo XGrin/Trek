@@ -8,6 +8,7 @@
 
 use crate::fluent;
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use gpui_kit::base::Easing;
 use gpui_kit::base::text::{TextView, TextViewMotion, TextViewStyle};
 use gpui_kit::component::button::ButtonVariants as _;
@@ -908,9 +909,7 @@ impl MarkdownPlugin for PathChips {
                 crate::file_icon::badge(path_part(trimmed), size, cx)
             })
             .child(label)
-            .tooltip(move |window, cx| {
-                gpui_kit::component::tooltip::Tooltip::new(tooltip.clone()).build(window, cx)
-            })
+            .tip(tooltip.clone())
             .when_some(resolved, |el, path| {
                 el.cursor_pointer()
                     .hover(move |s| s.bg(hover))

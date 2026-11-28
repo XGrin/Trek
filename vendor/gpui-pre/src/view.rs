@@ -498,6 +498,10 @@ fn prepaint_view(
                     && element_state.cache_key.fraction == fraction
                     && !window.dirty_views.contains(&entity_id)
                     && !window.refreshing
+                    // Trek: a reused prepaint pushes no accessibility nodes, so while assistive
+                    // technology reads the window a cached view draws afresh: its part of the tree
+                    // would go missing on every frame it came from the cache.
+                    && !window.a11y.is_active()
                 {
                     let prepaint_start = window.prepaint_index();
                     window.reuse_prepaint(element_state.prepaint_range.clone());

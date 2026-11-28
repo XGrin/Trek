@@ -7092,6 +7092,25 @@ impl Window {
         self.a11y.debug_tree_json()
     }
 
+    /// Trek: build the accessibility tree from the next frame on, as when assistive technology
+    /// asks for it, without any attached: for tests and tools that read the tree
+    /// (`last_a11y_tree`). Does nothing in an app made with `Application::new_inaccessible`.
+    pub fn activate_a11y(&mut self) {
+        self.a11y.activate();
+        self.refresh();
+    }
+
+    /// Trek: act on a node as assistive technology asks to (a press, a focus): what the
+    /// platform's adapter hands over, for tests and tools.
+    pub fn dispatch_a11y_action(&mut self, request: accesskit::ActionRequest, cx: &mut App) {
+        self.handle_a11y_action(request, cx);
+    }
+
+    /// Trek: the tree the last frame built (`activate_a11y`), as sent to the platform.
+    pub fn last_a11y_tree(&self) -> Option<accesskit::TreeUpdate> {
+        self.a11y.last_tree_update()
+    }
+
     /// Register a listener for an accessibility action on a specific node.
     /// The listener will be called when a screen reader requests the given
     /// action on the node identified by `node_id`.

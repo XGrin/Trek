@@ -1328,6 +1328,21 @@ pub trait StatefulInteractiveElement: InteractiveElement {
         self
     }
 
+    /// Trek: the words this element's tooltip shows. Assistive technology names the element by
+    /// them when nothing in it has words of its own (an icon button), and reads them as its help
+    /// otherwise. (A tooltip is built only on hover, so its words can't be read from it.)
+    fn aria_tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
+        self.interactivity().aria.tooltip = Some(tooltip.into());
+        self
+    }
+
+    /// Trek: make this element a live region: when its text changes, assistive technology
+    /// announces it (politely, after what it's saying; assertively, at once).
+    fn aria_live(mut self, live: accesskit::Live) -> Self {
+        self.interactivity().aria.live = Some(live);
+        self
+    }
+
     /// Set the accessible description for this element. Unlike the label (which
     /// names the element), the description provides supplementary information
     /// that assistive technology announces after the name, role, and value -
@@ -1901,6 +1916,7 @@ impl Element for Div {
         // Equivalent to an HTML div with no role.
         self.interactivity
             .override_role
+            .or_else(|| self.interactivity.inferred_role())
             .filter(|role| *role != accesskit::Role::GenericContainer)
     }
 
@@ -2119,6 +2135,10 @@ pub(crate) struct AriaProperties {
     pub(crate) column_index: Option<usize>,
     pub(crate) row_count: Option<usize>,
     pub(crate) column_count: Option<usize>,
+    /// Trek: see `StatefulInteractiveElement::aria_tooltip`.
+    pub(crate) tooltip: Option<SharedString>,
+    /// Trek: see `StatefulInteractiveElement::aria_live`.
+    pub(crate) live: Option<accesskit::Live>,
 }
 
 /// The interactivity struct. Powers all of the general-purpose
@@ -2136,6 +2156,9 @@ pub struct Interactivity {
     pub(crate) content_size: Size<Pixels>,
     pub(crate) key_context: Option<KeyContext>,
     pub(crate) focusable: bool,
+    /// Trek: made a Tab stop by `App::set_clickables_keyboard_reachable`: the keyboard gives it
+    /// focus, a click doesn't.
+    pub(crate) keyboard_only_focus: bool,
     pub(crate) tracked_focus_handle: Option<FocusHandle>,
     pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
     pub(crate) scroll_anchor: Option<ScrollAnchor>,
@@ -2239,6 +2262,24 @@ impl Interactivity {
                     }
                     if let Some(clicked_state) = element_state.clicked_state.as_ref() {
                         *clicked_state.borrow_mut() = ElementClickedState::default();
+                    }
+                }
+
+                // Trek: a clickable element with no focus handling of its own is reachable from
+                // the keyboard, when the app asks (`App::set_clickables_keyboard_reachable`).
+                if let Some(ring) = cx.clickables_reachable.as_ref()
+                    && !self.focusable
+                    && self.tracked_focus_handle.is_none()
+                    && !self.click_listeners.is_empty()
+                    && self.element_id.is_some()
+                {
+                    self.focusable = true;
+                    self.tab_stop = true;
+                    self.keyboard_only_focus = true;
+                    if self.focus_visible_style.is_none() {
+                        let mut style = StyleRefinement::default();
+                        style.box_shadow = Some(ring.clone());
+                        self.focus_visible_style = Some(Box::new(style));
                     }
                 }
 
@@ -2775,7 +2816,11 @@ impl Interactivity {
         // If this element can be focused, register a mouse down listener
         // that will automatically transfer focus when hitting the element.
         // This behavior can be suppressed by using `cx.prevent_default()`.
-        if let Some(focus_handle) = self.tracked_focus_handle.clone() {
+        if let Some(focus_handle) = self
+            .tracked_focus_handle
+            .clone()
+            .filter(|_| !self.keyboard_only_focus)
+        {
             let hitbox = hitbox.clone();
             window.on_mouse_event(move |_: &MouseDownEvent, phase, window, cx| {
                 if phase == DispatchPhase::Bubble
@@ -3548,9 +3593,37 @@ impl Interactivity {
         style
     }
 
+    /// Trek: the role an element with an id and no role of its own has from what it does: one
+    /// that can be clicked is a button, and one given words for assistive technology (a label, a
+    /// tooltip, a live region) a group, so they reach it. Without this only elements given a role
+    /// were in the tree, and hardly any hand-built control was.
+    pub(crate) fn inferred_role(&self) -> Option<accesskit::Role> {
+        self.element_id.as_ref()?;
+        if !self.click_listeners.is_empty() {
+            Some(accesskit::Role::Button)
+        } else if self.aria.label.is_some()
+            || self.aria.tooltip.is_some()
+            || self.aria.live.is_some()
+        {
+            Some(if self.aria.live.is_some() {
+                accesskit::Role::Status
+            } else {
+                accesskit::Role::Group
+            })
+        } else {
+            None
+        }
+    }
+
     pub(crate) fn write_a11y_info(&self, node: &mut accesskit::Node) {
         if let Some(id) = &self.aria.author_id {
             node.set_author_id(id.to_string());
+        }
+        if let Some(tooltip) = &self.aria.tooltip {
+            node.set_tooltip(tooltip.to_string());
+        }
+        if let Some(live) = self.aria.live {
+            node.set_live(live);
         }
         if let Some(label) = &self.aria.label {
             node.set_label(label.to_string());
@@ -3612,7 +3685,25 @@ impl Interactivity {
         if let Some(count) = self.aria.column_count {
             node.set_column_count(count);
         }
-        if !self.click_listeners.is_empty() {
+        // Trek: a control given its role (a popover's trigger, whose clicks the popover takes
+        // with a mouse-down of its own) can be pressed too: the window's fallback clicks it where
+        // it is (`Window::handle_a11y_action`).
+        let pressable = matches!(
+            node.role(),
+            accesskit::Role::Button
+                | accesskit::Role::DefaultButton
+                | accesskit::Role::Link
+                | accesskit::Role::CheckBox
+                | accesskit::Role::Switch
+                | accesskit::Role::RadioButton
+                | accesskit::Role::Tab
+                | accesskit::Role::MenuItem
+                | accesskit::Role::MenuItemCheckBox
+                | accesskit::Role::MenuItemRadio
+                | accesskit::Role::ComboBox
+                | accesskit::Role::DisclosureTriangle
+        );
+        if !self.click_listeners.is_empty() || pressable {
             node.add_action(accesskit::Action::Click);
         }
         if self.tracked_focus_handle.is_some() || self.focusable {

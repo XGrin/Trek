@@ -23,6 +23,7 @@ use crate::activity::{Place, ToolKind, op, phrase, placement, tool_kind};
 use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use crate::workspace::{Scope, TaskState, Workspace, WorkspaceEvent};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -1195,10 +1196,7 @@ impl AiTranscript {
                     })
                     .child(icon.size(px(11.)))
                     .child(label)
-                    .tooltip(move |window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(tooltip.clone())
-                            .build(window, cx)
-                    })
+                    .tip(tooltip.clone())
             };
         let (k1, k2) = (key.to_string(), key.to_string());
         let me = cx.weak_entity();

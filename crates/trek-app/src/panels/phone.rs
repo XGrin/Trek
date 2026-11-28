@@ -32,6 +32,7 @@
 use crate::assets::Lucide;
 use crate::fluent;
 use crate::scale::{text, to_rems};
+use crate::ui::Tip as _;
 use crate::workspace::phone_use::PhoneCall;
 use crate::workspace::{Workspace, WorkspaceEvent};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -2425,12 +2426,7 @@ impl PhonePanel {
                                 .border_1()
                                 .border_color(rgb(0x000000).opacity(0.25))
                                 .hover(|s| s.bg(rgb(0xFFFFFF).opacity(0.9)))
-                                .tooltip(|window, cx| {
-                                    gpui_kit::component::tooltip::Tooltip::new(
-                                        "Home Screen (or drag up for the App Switcher)",
-                                    )
-                                    .build(window, cx)
-                                }),
+                                .tip("Home Screen (or drag up for the App Switcher)"),
                         )
                     },
                 )

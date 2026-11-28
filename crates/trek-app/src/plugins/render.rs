@@ -5,6 +5,7 @@
 
 use super::{Placed, Plugins};
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use crate::workspace::{Route, Workspace};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
@@ -538,9 +539,7 @@ fn interactive(el: Div, n: &Node, scope: &Scope, at: &At, count: &mut usize) -> 
         .when(action.is_some(), |el| el.cursor_pointer())
         .when_some(tooltip, |el, t| {
             let t = SharedString::from(t);
-            el.tooltip(move |window, cx| {
-                gpui_kit::component::tooltip::Tooltip::new(t.clone()).build(window, cx)
-            })
+            el.tip(t.clone())
         })
         .when_some(action, move |el, a| {
             el.on_click(move |_, window, cx| run(&plugin, &a, &place, window, cx))

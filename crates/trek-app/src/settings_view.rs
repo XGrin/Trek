@@ -48,6 +48,8 @@ use crate::fluent::{self, PillExt as _};
 use crate::palette;
 use crate::scale::{radius, text, to_rems};
 use crate::ui;
+use crate::ui::KeyboardReachable as _;
+use crate::ui::Tip as _;
 use crate::workspace::{Route, SettingsPage, Workspace, WorkspaceEvent};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
@@ -238,6 +240,7 @@ impl Render for SettingsNav {
             .child(
                 h_flex()
                     .id("settings-back")
+                    .keyboard_reachable(cx)
                     .px(px(10.))
                     .h(px(30.))
                     .gap(px(10.))
@@ -1047,7 +1050,15 @@ impl SettingsView {
         let description: SharedString = description.into();
         #[cfg(any(test, feature = "test-support"))]
         shown::title_and(&title, &description);
-        h_flex()
+        // A group named by its title for a screen reader, which names the row's switch or
+        // slider by it too (it has no words of its own).
+        let any: &dyn std::any::Any = &title;
+        let name = any
+            .downcast_ref::<&str>()
+            .map(|t| t.to_string())
+            .or_else(|| any.downcast_ref::<String>().cloned())
+            .or_else(|| any.downcast_ref::<SharedString>().map(|t| t.to_string()));
+        let row = h_flex()
             .w_full()
             .min_h(px(52.))
             .gap(px(32.))
@@ -1070,8 +1081,15 @@ impl SettingsView {
                     })
                     .children(extra),
             )
-            .child(div().flex_none().child(control))
-            .into_any_element()
+            .child(div().flex_none().child(control));
+        match name {
+            Some(name) => row
+                .id(SharedString::from(format!("setting-row-{name}")))
+                .role(Role::Group)
+                .aria_label(name)
+                .into_any_element(),
+            None => row.into_any_element(),
+        }
     }
 
     /// Settings › Browser's ad blocker: import the user's uBlock Origin, then its result, on/off,
@@ -1330,12 +1348,7 @@ impl SettingsView {
                                 .child(all.clone()),
                         )
                     })
-                    .when(!tools.is_empty(), |el| {
-                        el.tooltip(move |window, cx| {
-                            gpui_kit::component::tooltip::Tooltip::new(all.clone())
-                                .build(window, cx)
-                        })
-                    })
+                    .when(!tools.is_empty(), |el| el.tip(all.clone()))
                     .into_any_element()
             }
             McpCheck::Failed(why) => line

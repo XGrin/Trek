@@ -6,6 +6,7 @@ use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text};
 use crate::ui;
+use crate::ui::Tip as _;
 use crate::workspace::{AgentInstall, Route, SettingsPage, Workspace, WorkspaceEvent};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -458,9 +459,7 @@ impl AddAgentSheet {
                 .text_color(muted.opacity(0.7))
                 .hover(|s| s.text_color(theme.foreground))
                 .child(Icon::new(crate::assets::Lucide::SquareArrowOutUpRight).size(px(11.)))
-                .tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new("Open its website").build(window, cx)
-                })
+                .tip("Open its website")
                 .on_click(move |_, _, cx| cx.open_url(&url))
         });
         h_flex()

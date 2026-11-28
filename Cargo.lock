@@ -2983,8 +2983,6 @@ dependencies = [
 [[package]]
 name = "gpui-component"
 version = "0.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ac246c9f3d9771e56fbf90bd7d8656d0992d83940b580debf2efab4c44fe91df"
 dependencies = [
  "anyhow",
  "chrono",
@@ -9626,6 +9624,7 @@ dependencies = [
 name = "trek-app"
 version = "0.4.71"
 dependencies = [
+ "accesskit_consumer",
  "adblock",
  "anyhow",
  "async-channel",

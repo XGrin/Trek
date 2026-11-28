@@ -5,6 +5,7 @@ use super::Composer;
 use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use gpui_kit::component::{
     ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex,
 };
@@ -115,10 +116,7 @@ impl Composer {
                                 .truncate()
                                 .text_color(theme.muted_foreground)
                                 .when(!compact, |el| el.child(detail))
-                                .tooltip(move |window, cx| {
-                                    gpui_kit::component::tooltip::Tooltip::new(whole.clone())
-                                        .build(window, cx)
-                                }),
+                                .tip(whole.clone()),
                         )
                         .when(offer.sending, |el| {
                             el.child(

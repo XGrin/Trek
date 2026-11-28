@@ -383,7 +383,11 @@ impl Render for FeedbackSheet {
                 div()
                     .id("feedback-message")
                     .test_support()
-                    .child(Textarea::new(&self.message).text_size(px(text::BODY))),
+                    .child(
+                        Textarea::new(&self.message)
+                            .aria_label("Feedback")
+                            .text_size(px(text::BODY)),
+                    ),
             )
             .child(
                 div()

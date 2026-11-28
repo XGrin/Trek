@@ -10,6 +10,8 @@ use crate::mentions::{self, PickKind};
 use crate::palette;
 use crate::scale::{radius, text, to_rems};
 use crate::screenclip;
+use crate::ui::KeyboardReachable as _;
+use crate::ui::Tip as _;
 use crate::ui::{self, Pill};
 use crate::workspace::permission_requests::ReplyNote;
 use crate::workspace::{Route, Scope, Workspace, WorkspaceEvent};
@@ -1184,10 +1186,7 @@ impl Composer {
                                 .truncate()
                                 .text_color(theme.muted_foreground)
                                 .when(!compact, |el| el.child(detail))
-                                .tooltip(move |window, cx| {
-                                    gpui_kit::component::tooltip::Tooltip::new(whole.clone())
-                                        .build(window, cx)
-                                })
+                                .tip(whole.clone())
                         })
                         .children(actions),
                 )
@@ -1851,12 +1850,7 @@ impl Composer {
                     format!("Continue on {}", next.label).into(),
                     true,
                 )
-                .tooltip(|window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(
-                        "Goes on now in a new session there, from a recap of this thread",
-                    )
-                    .build(window, cx)
-                })
+                .tip("Goes on now in a new session there, from a recap of this thread")
                 .on_click(move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
                     ws.update(cx, |ws, cx| {
                         ws.continue_on_account(&id, account.clone(), cx)
@@ -3069,13 +3063,7 @@ impl Composer {
             .child(
                 div()
                     .id("study-kind-tip")
-                    .tooltip(|window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(
-                            "Learn finds what you already know and teaches the rest step by step. \
-                             Practice sets problems that adapt to your working.",
-                        )
-                        .build(window, cx)
-                    })
+                    .tip("Learn finds what you already know and teaches the rest step by step. Practice sets problems that adapt to your working.",)
                     .child(ui::segmented(
                         "study-kind",
                         vec![(Kind::Learn, "Learn"), (Kind::Practice, "Practice")],
@@ -3111,6 +3099,7 @@ impl Composer {
         let theme = cx.theme().clone();
         let restate = self.restate;
         look::quiet_button(gpui_kit::component::button::Button::new("attach"), cx)
+            .accessibility_label("Attach")
             // A 30 px circle on the chips' fill.
             .with_size(px(look::CONTROL))
             .w(px(look::CONTROL))
@@ -3648,9 +3637,7 @@ impl Composer {
                     .cursor_pointer()
                     .when(active, |el| el.bg(look::pressed(cx)))
                     .hover(|s| s.bg(look::chip_fill(cx)))
-                    .tooltip(move |window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-                    })
+                    .tip(tip.clone())
                     .child(ui::agent_glyph(a, cx))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.consult_rail = Some(target.clone());
@@ -4192,9 +4179,7 @@ impl Composer {
                         .text_color(theme.muted_foreground),
                 )
                 .child("Worktree")
-                .tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-                })
+                .tip(tip.clone())
                 .into_any_element()
         } else if is_draft {
             chip("env-local")
@@ -4204,13 +4189,10 @@ impl Composer {
                         .text_color(theme.muted_foreground),
                 )
                 .child("Local")
-                .tooltip(|window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(format!(
-                        "Runs on {}, in the project folder",
-                        crate::words::words().this_computer
-                    ))
-                    .build(window, cx)
-                })
+                .tip(format!(
+                    "Runs on {}, in the project folder",
+                    crate::words::words().this_computer
+                ))
                 .into_any_element()
         } else {
             // A thread in the project folder is the usual case: only a worktree is worth a chip.
@@ -4260,12 +4242,7 @@ impl Composer {
                     .when(g.branch.is_none(), |el| {
                         el.text_color(palette::amber(cx)).child("detached HEAD")
                     })
-                    .tooltip(|window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(
-                            "The worktree's branch starts from the branch the project folder is on",
-                        )
-                        .build(window, cx)
-                    })
+                    .tip("The worktree's branch starts from the branch the project folder is on")
                     .into_any_element(),
             ),
             Some(g) if g.is_repo => {
@@ -4692,7 +4669,8 @@ impl Render for Composer {
         let hh = prefs.hand_holding;
 
         // Round 30 px buttons: stop / send, the mic, and voice mode's ✕ and ✓.
-        let square = |id: &'static str| look::circle(id);
+        let ring = ui::focus_ring(cx);
+        let square = |id: &'static str| look::circle(id).reachable_with(ring.clone());
         let blue = palette::send(cx);
         let on_blue = palette::on_send(cx);
         // What the keys do, on the button: sending, a new line, and steer or queue mid-turn.
@@ -4709,12 +4687,7 @@ impl Render for Composer {
             square("stop")
                 .test_support()
                 .cursor_pointer()
-                .tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(
-                        crate::keys::localize(&format!("Stop ⌘. · {hint}")).into_owned(),
-                    )
-                    .build(window, cx)
-                })
+                .tip(crate::keys::localize(&format!("Stop ⌘. · {hint}")).into_owned())
                 .bg(palette::red(cx))
                 .hover(|s| s.opacity(0.9))
                 // scale: ok, the stop glyph
@@ -4728,9 +4701,7 @@ impl Render for Composer {
         } else {
             square("send")
                 .test_support()
-                .tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(hint.clone()).build(window, cx)
-                })
+                .tip(hint.clone())
                 // Blue at rest too, as the design draws it; it only answers the pointer when
                 // there's something to send.
                 .bg(blue)
@@ -4757,9 +4728,7 @@ impl Render for Composer {
             square("dictate-elsewhere")
                 .test_support()
                 .cursor_pointer()
-                .tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(tip).build(window, cx)
-                })
+                .tip(tip)
                 .child(
                     Icon::new(crate::assets::Lucide::Mic)
                         .size(px(look::ICON))
@@ -4779,13 +4748,10 @@ impl Render for Composer {
                 .test_support()
                 .cursor_pointer()
                 .hover(|s| s.bg(look::chip_fill(cx)))
-                .tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(if asking {
-                        "Starting dictation…"
-                    } else {
-                        dictate::tip()
-                    })
-                    .build(window, cx)
+                .tip(if asking {
+                    "Starting dictation…"
+                } else {
+                    dictate::tip()
                 })
                 .child(if asking {
                     gpui_kit::component::spinner::Spinner::new()
@@ -4826,10 +4792,7 @@ impl Render for Composer {
                 .cursor_pointer()
                 .bg(rest)
                 .hover(move |s| s.bg(hover))
-                .tooltip(|window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(crate::keys::shared("Discard (esc)"))
-                        .build(window, cx)
-                })
+                .tip(crate::keys::shared("Discard (esc)"))
                 .child(
                     Icon::new(IconName::Close)
                         .size(px(13.))
@@ -4847,14 +4810,11 @@ impl Render for Composer {
                 .rounded_full()
                 .test_support()
                 .bg(blue)
-                .tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(crate::keys::shared(if finishing {
-                        waiting
-                    } else {
-                        "Insert the text (↩)" // keys::shared
-                    }))
-                    .build(window, cx)
-                })
+                .tip(crate::keys::shared(if finishing {
+                    waiting
+                } else {
+                    "Insert the text (↩)" // keys::shared
+                }))
                 .child(if finishing {
                     gpui_kit::component::spinner::Spinner::new()
                         .xsmall()
@@ -5014,7 +4974,7 @@ impl Render for Composer {
             .when_some(missing, |el, (wt, id)| el.child(self.missing_worktree(&wt, id, cx)))
             .children(self.edit_banner(cx))
             .children(self.attachment_strip(cx))
-            .child(div().px(px(if self.voice.active() { look::PAD } else { look::PAD - look::INPUT_INSET })).pt(px(if is_draft || session || !self.outbox.is_empty() || self.editing.is_some() { look::PAD - 7. } else { 2. })).text_size(rems(look::TEXT)).when(self.voice.active(), |el| el.pb(px(6.))).map(|el| if self.voice.active() { el.child(self.voice_preview(window, cx)) } else { el.relative().when_some(crate::themes::look(cx).prompt.clone(), |el, mark| el.pl(px(look::PROMPT)).child(look::prompt_mark(mark, if is_draft || session || !self.outbox.is_empty() || self.editing.is_some() { look::PAD - 7. } else { 2. }, cx))).child(Textarea::new(&self.input).appearance(false).text_size(rems(look::TEXT)).token(|token, _, cx| {
+            .child(div().px(px(if self.voice.active() { look::PAD } else { look::PAD - look::INPUT_INSET })).pt(px(if is_draft || session || !self.outbox.is_empty() || self.editing.is_some() { look::PAD - 7. } else { 2. })).text_size(rems(look::TEXT)).when(self.voice.active(), |el| el.pb(px(6.))).map(|el| if self.voice.active() { el.child(self.voice_preview(window, cx)) } else { el.relative().when_some(crate::themes::look(cx).prompt.clone(), |el, mark| el.pl(px(look::PROMPT)).child(look::prompt_mark(mark, if is_draft || session || !self.outbox.is_empty() || self.editing.is_some() { look::PAD - 7. } else { 2. }, cx))).child(Textarea::new(&self.input).aria_label("Message").appearance(false).text_size(rems(look::TEXT)).token(|token, _, cx| {
                 // An accepted `/` command or skill: plain blue text, no pill.
                 div().text_color(crate::palette::token(cx)).child(token.token().label().clone())
             }).on_paste({
@@ -5193,12 +5153,7 @@ impl Render for Composer {
                         .child(ui::agent_glyph(&prefs.agent, cx))
                         .child(prefs.agent.display_name())
                         // How the session is billed (what it would cost is the estimate beside it).
-                        .when_some(billing_tip, |el, tip| {
-                            el.tooltip(move |window, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new(tip.clone())
-                                    .build(window, cx)
-                            })
-                        }),
+                        .when_some(billing_tip, |el, tip| el.tip(tip.clone())),
                 )
                 .when_some(cost_label, |el, label| {
                     el.child(cost_chip(label, billing.clone(), spend, cx))
@@ -5211,10 +5166,7 @@ impl Render for Composer {
                             .test_support()
                             .flex_none()
                             .child(c.label())
-                            .tooltip(move |window, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new(tip.clone())
-                                    .build(window, cx)
-                            }),
+                            .tip(tip.clone()),
                     )
                 })
                 .when(crowded.is_some(), |el| {
@@ -5267,6 +5219,7 @@ impl Render for Composer {
                     el.child(
                         h_flex()
                             .id("open-terminal")
+                            .keyboard_reachable(cx)
                             .test_support()
                             .gap(px(6.))
                             .cursor_pointer()
@@ -5274,10 +5227,7 @@ impl Render for Composer {
                             .hover(|s| s.text_color(theme.foreground))
                             .child(Icon::new(IconName::SquareTerminal).xsmall())
                             .child("Terminal")
-                            .tooltip(move |window, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new(tip.clone())
-                                    .build(window, cx)
-                            })
+                            .tip(tip.clone())
                             .on_click(|_, window, cx| {
                                 window.dispatch_action(Box::new(crate::ToggleTerminal), cx)
                             }),

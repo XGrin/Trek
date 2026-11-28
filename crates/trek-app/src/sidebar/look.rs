@@ -127,9 +127,33 @@ pub fn mark(id: Option<SharedString>, mark: Mark, cx: &App) -> AnyElement {
         .items_center()
         .justify_center()
         .children(inner);
-    match id {
-        Some(id) if mark != Mark::None => column.id(id).test_support().into_any_element(),
+    // A screen reader reads the mark as its word, first in the row's name ("Needs you Fix the
+    // login 5m"): on screen it's only a colour.
+    let spoken =
+        |column: Stateful<Div>, words: &'static str| column.role(Role::Label).aria_value(words);
+    match (id, mark.words()) {
+        (Some(id), Some(words)) => spoken(column.id(id), words)
+            .test_support()
+            .into_any_element(),
+        (None, Some(words)) => spoken(column.id("state-mark"), words).into_any_element(),
         _ => column.into_any_element(),
+    }
+}
+
+impl Mark {
+    /// What the mark says, for a screen reader.
+    pub fn words(self) -> Option<&'static str> {
+        Some(match self {
+            Mark::None => return None,
+            Mark::Working => "Working",
+            Mark::NeedsYou => "Needs you",
+            Mark::Failed => "Failed",
+            Mark::Unread => "Unread",
+            Mark::Background => "Running in the background",
+            Mark::Study => "Study",
+            Mark::Pinned => "Pinned",
+            Mark::Snoozed => "Snoozed",
+        })
     }
 }
 

@@ -17,6 +17,7 @@
 use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use crate::workspace::{Workspace, WorkspaceEvent};
 use gpui_kit::component::input::{Escape, InputEvent, Textarea, TextareaState};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, h_flex, v_flex};
@@ -1226,6 +1227,7 @@ fn editor_card<T: ReviewHost>(
                 .mt(px(-6.))
                 .child(
                     Textarea::new(&editing.input)
+                        .aria_label("Comment")
                         .appearance(false)
                         .text_size(px(text::LABEL)),
                 ),
@@ -1420,9 +1422,7 @@ pub fn line_chrome<T: ReviewHost>(
                     el.invisible().group_hover("diff-line", |s| s.visible())
                 })
                 .hover(|s| s.opacity(0.85))
-                .tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(plus_tip.clone()).build(window, cx)
-                })
+                .tip(plus_tip.clone())
                 .child(
                     Icon::new(IconName::Plus)
                         .size(px(11.))
@@ -1628,10 +1628,7 @@ pub fn tray<T: ReviewHost>(this: &T, cx: &mut Context<T>) -> Option<AnyElement> 
             )
             .child(
                 ember_link("diff-comments-send", cx)
-                    .tooltip(move |window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(send_tip.clone())
-                            .build(window, cx)
-                    })
+                    .tip(send_tip.clone())
                     .child("Send to agent")
                     .on_click(
                         cx.listener(|this: &mut T, _, window, cx| send_comments(this, window, cx)),

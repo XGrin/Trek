@@ -5,6 +5,7 @@
 use crate::fluent;
 use crate::palette;
 use crate::scale::{radius, text};
+use crate::ui::Tip as _;
 use crate::workspace::{Route, Workspace};
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex};
@@ -231,12 +232,9 @@ pub fn strip(workspace: &Entity<Workspace>, glass: bool, cx: &App) -> Option<Any
                             .xsmall()
                             .text_color(theme.muted_foreground),
                     )
-                    .tooltip(|window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(crate::keys::shared(
-                            "Close tab (⌘W)", // keys::shared
-                        ))
-                        .build(window, cx)
-                    })
+                    .tip(crate::keys::shared(
+                        "Close tab (⌘W)", // keys::shared
+                    ))
                     .on_click(move |_, _, cx| {
                         cx.stop_propagation();
                         let id = close_id.clone();

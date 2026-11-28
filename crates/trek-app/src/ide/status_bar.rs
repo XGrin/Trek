@@ -5,6 +5,7 @@
 use super::{IdeWorkbench, PanelTab, SideView};
 use crate::editor::EditorView;
 use crate::scale::text;
+use crate::ui::Tip as _;
 use crate::workspace::Workspace;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -227,10 +228,7 @@ impl Render for IdeStatus {
                             Self::item("ide-status-lsp-missing", cx)
                                 .child("○")
                                 .child(format!("{program} not found"))
-                                .tooltip(move |window, cx| {
-                                    gpui_kit::component::tooltip::Tooltip::new(tip.clone())
-                                        .build(window, cx)
-                                })
+                                .tip(tip.clone())
                                 .test_support(),
                         )
                     })

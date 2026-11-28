@@ -8,6 +8,7 @@ use crate::fluent;
 use crate::mentions::{self, PickIcon, PickItem, PickKind, Trigger};
 use crate::palette;
 use crate::scale::{radius, text, to_rems};
+use crate::ui::Tip as _;
 use crate::ui::{self, Pill};
 use crate::workspace::{Prefs, Route, Scope, Workspace};
 use gpui_kit::component::input::{InlineToken, Input, InputState, TextareaState};
@@ -246,9 +247,7 @@ pub fn context_ring(used: u64, window: u64, cx: &App) -> AnyElement {
         .justify_center()
         .rounded(px(fluent::control(radius::BUTTON)))
         .hover(|s| s.bg(theme.foreground.opacity(0.065)))
-        .tooltip(move |window, cx| {
-            gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-        })
+        .tip(tip.clone())
         .child(crate::context_popover::dial(used, window, cx))
         .into_any_element()
 }
@@ -936,9 +935,7 @@ fn model_panel<H: PickerHost>(
             .cursor_pointer()
             .when(active, |el| el.bg(look::pressed(cx)))
             .hover(|s| s.bg(look::chip_fill(cx)))
-            .tooltip(move |window, cx| {
-                gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-            })
+            .tip(tip.clone())
             .child(icon)
             .on_click(cx.listener(move |this: &mut H, _, window, cx| {
                 let p = this.pickers();

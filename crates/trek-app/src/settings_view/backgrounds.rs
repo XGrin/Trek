@@ -6,6 +6,7 @@ use crate::backgrounds::{self, Collection, PIECES};
 use crate::fluent;
 use crate::scale::{radius, text, to_rems};
 use crate::ui;
+use crate::ui::Tip as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -238,11 +239,7 @@ impl SettingsView {
                     })
                     .child(label),
             )
-            .when_some(credit, |el, credit| {
-                el.tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(credit).build(window, cx)
-                })
-            })
+            .when_some(credit, |el, credit| el.tip(credit))
             .on_click(move |_, _, cx| {
                 let spec = spec.clone();
                 ws.update(cx, |ws, cx| {

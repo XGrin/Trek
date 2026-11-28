@@ -19,6 +19,7 @@ pub(crate) use steps::node_setup_card;
 
 use crate::permissions::{self, Permission, Status};
 use crate::scale::text;
+use crate::ui::Tip as _;
 use crate::workspace::{Route, Workspace};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::InputState;
@@ -799,10 +800,7 @@ impl Onboarding {
                             .py(px(6.))
                             .cursor_pointer()
                             .child(div().h(px(3.)).rounded_full().bg(color))
-                            .tooltip(move |window, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new(s.label())
-                                    .build(window, cx)
-                            })
+                            .tip(s.label())
                             .on_click(cx.listener(move |this, _, _, cx| this.go(s, cx)))
                     })),
             )

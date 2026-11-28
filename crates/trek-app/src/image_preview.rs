@@ -14,6 +14,7 @@
 use crate::fluent::{self, PillExt as _};
 use crate::scale::{radius, text};
 use crate::ui;
+use crate::ui::Tip as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -844,9 +845,7 @@ impl ImagePreview {
             .cursor_pointer()
             .hover(|s| s.text_color(theme.foreground).bg(theme.popover))
             .child(Icon::new(icon).size(px(16.)))
-            .tooltip(move |window, cx| {
-                gpui_kit::component::tooltip::Tooltip::new(tip).build(window, cx)
-            })
+            .tip(tip)
             .on_click(cx.listener(move |this, _, _, cx| this.step(by, cx)))
             .into_any_element()
     }

@@ -91,6 +91,11 @@ impl A11yDebug {
         });
     }
 
+    /// Trek: the last tree update captured.
+    pub(crate) fn last_tree_update(&self) -> Option<TreeUpdate> {
+        self.last_tree_update.clone()
+    }
+
     #[cfg(debug_assertions)]
     pub(crate) fn capture_node_info(&mut self, node_info: &FxHashMap<NodeId, NodeDebugInfo>) {
         self.last_node_info = node_info.clone();
