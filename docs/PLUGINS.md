@@ -319,7 +319,8 @@ again after each edit; one that asks for none is unaffected.
 
 ## Performance
 
-Trek is first on ADEMark's speed and weight tests, and plugins must not change that.
+Trek is the lightest app at idle in our own measurements (65 MB in one process; see
+`bench-report/` on branch `bench/competitors-2026-11`), and plugins must not change that.
 
 - **No plugins, no cost.** With an empty folder Trek reads it once at launch and looks at it on
   the themes folder's own tick (one timer for both, off the UI thread); nothing else is made: no
