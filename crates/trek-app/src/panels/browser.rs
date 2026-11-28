@@ -2668,6 +2668,16 @@ impl BrowserPanel {
             },
         );
         if let Some(w) = kept {
+            if w.suspended {
+                tracing::info!(
+                    "browser: a suspended tab woke ({})",
+                    if w.snapshot.is_some() {
+                        "with its picture"
+                    } else {
+                        "no picture"
+                    }
+                );
+            }
             let tab = &mut self.tabs[at];
             tab.page.title = w.kept.title;
             tab.keep_awake = w.kept.keep_awake;
