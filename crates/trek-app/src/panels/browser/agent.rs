@@ -372,6 +372,24 @@ impl BrowserPanel {
         })
     }
 
+    /// Every tab in the strip's order, as `browser_tabs` lists them: a suspended or kept tab
+    /// waiting for its page with its kept address and title (`browser_switch` loads it).
+    fn agent_tab_list(&self) -> Vec<(u64, String, String, bool)> {
+        self.strip_ids()
+            .into_iter()
+            .filter_map(|id| match self.tabs.iter().find(|t| t.id == id) {
+                Some(t) => Some((t.id, t.page.label(), t.page.address(), t.page.loading)),
+                None => self.waiting.iter().find(|w| w.id == id).map(|w| {
+                    let title = match w.kept.title.trim() {
+                        "" => w.kept.url.clone(),
+                        title => title.to_string(),
+                    };
+                    (w.id, title, w.kept.url.clone(), false)
+                }),
+            })
+            .collect()
+    }
+
     /// The tab in front's page, as an agent reads it.
     fn agent_page(&self) -> Option<PageNow> {
         let tab = self.active_tab()?;
@@ -830,27 +848,20 @@ impl Run<'_> {
     fn tabs(&mut self) -> Result<Value, String> {
         let (tabs, active) = self
             .this
-            .update(self.cx, |p, _| {
-                (
-                    p.tabs
-                        .iter()
-                        .map(|t| (t.id, t.page.label(), t.page.address(), t.page.loading))
-                        .collect::<Vec<_>>(),
-                    p.active,
-                )
-            })
+            .update(self.cx, |p, _| (p.agent_tab_list(), p.active))
             .map_err(gone)?;
         Self::text(core::tabs_text(&tabs, active))
     }
 
     async fn switch(&mut self, tab: Option<u64>) -> Result<Value, String> {
         let tab = tab.ok_or("Which tab? Give its id from browser_tabs.")?;
+        // A tab kept from the last launch, or suspended for being idle, has its page made now.
         let ok = self
             .this
-            .update(self.cx, |p, cx| {
-                let there = p.tabs.iter().any(|t| t.id == tab);
+            .update_in(self.cx, |p, window, cx| {
+                let there = p.strip_ids().contains(&tab);
                 if there {
-                    p.activate(tab, cx);
+                    p.show_tab(tab, window, cx);
                 }
                 there
             })
@@ -858,6 +869,14 @@ impl Run<'_> {
         if !ok {
             return Err(format!("There's no tab {tab}. browser_tabs lists them."));
         }
+        let started = Instant::now();
+        while !self.tab_ids()?.contains(&tab) {
+            if started.elapsed() > Duration::from_secs(10) {
+                return Err(format!("Tab {tab}'s page couldn't be loaded again."));
+            }
+            self.sleep(Duration::from_millis(100)).await;
+        }
+        self.settle(LOAD_WAIT, false).await?;
         let now = self.page()?;
         Self::text(format!(
             "Tab {tab} is in front: {} ({}).",
@@ -870,7 +889,7 @@ impl Run<'_> {
             .this
             .update_in(self.cx, |p, window, cx| {
                 let id = tab.unwrap_or(p.active);
-                let there = p.tabs.iter().any(|t| t.id == id);
+                let there = p.strip_ids().contains(&id);
                 if there {
                     p.close_tab(id, window, cx);
                 }
