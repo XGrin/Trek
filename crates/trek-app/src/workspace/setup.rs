@@ -1,0 +1,472 @@
+//! The workspace's side of setup that waits (`crate::setup`): asking for a feature's permissions
+//! in context, installing and signing in to an agent from the new-thread screen without a
+//! terminal, and the setup checklist's state.
+
+use super::{Route, SettingsPage, Workspace, WorkspaceEvent};
+use crate::permissions::{self, Grant, Permission, Status};
+use crate::setup::{Connect, Feature, Stage};
+use gpui_kit::Context;
+use std::time::Duration;
+use trek_core::AgentId;
+use trek_core::detect::Availability;
+
+/// How long an install or a sign-in may take before Trek stops waiting for it.
+const CONNECT_LIMIT: Duration = Duration::from_secs(15 * 60);
+
+/// What a command run for the connect panel said: a line, or that it ended (and how).
+enum Out {
+    Line(String),
+    Done(Result<(), String>),
+}
+
+impl Workspace {
+    /// Ask for `feature`'s permissions on the card over the composer, if any isn't granted.
+    /// `on_its_own`: the feature was just used (not a button for it): each asks that way once.
+    pub fn ask_for(&mut self, feature: Feature, on_its_own: bool, cx: &mut Context<Self>) {
+        if crate::setup::missing(&feature, permissions::status).is_empty() {
+            return;
+        }
+        if on_its_own {
+            if !self.settings.onboarding.ask_once(feature.key()) {
+                return;
+            }
+            self.save_settings(cx);
+        }
+        self.permission_ask = Some(feature);
+        self.watch_permission_ask(cx);
+        cx.notify();
+    }
+
+    /// The ask card's "Not now".
+    pub fn dismiss_permission_ask(&mut self, cx: &mut Context<Self>) {
+        self.permission_ask = None;
+        self.permission_poll = None;
+        cx.notify();
+    }
+
+    /// One of the ask card's buttons: macOS's own prompt where there is one (once), else the pane
+    /// in System Settings; a Trek replaced on disk restarts.
+    pub fn grant_for_ask(&mut self, p: Permission, cx: &mut Context<Self>) {
+        let status = permissions::status(p);
+        if status == Status::Replaced {
+            self.restart_trek(cx);
+            return;
+        }
+        match p.grant(status, self.permission_prompted.contains(&p)) {
+            Grant::Prompt => {
+                self.permission_prompted.insert(p);
+                permissions::prompt(p);
+            }
+            Grant::Pane => permissions::open_pane(p, cx),
+        }
+        cx.notify();
+    }
+
+    /// While the ask card is up, look at its permissions every second: it goes once they're all
+    /// granted, and its buttons follow what was answered.
+    fn watch_permission_ask(&mut self, cx: &mut Context<Self>) {
+        self.permission_poll = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                let Ok(open) = this.update(cx, |ws, cx| {
+                    let Some(feature) = ws.permission_ask.clone() else {
+                        return false;
+                    };
+                    if crate::setup::missing(&feature, permissions::status).is_empty() {
+                        ws.permission_ask = None;
+                    }
+                    cx.notify();
+                    ws.permission_ask.is_some()
+                }) else {
+                    break;
+                };
+                if !open {
+                    break;
+                }
+            }
+        }));
+    }
+
+    /// A finished tool call said macOS refused it a protected folder: offer Full Disk Access
+    /// (macOS only; once on its own).
+    pub(super) fn check_protected_refusal(&mut self, output: &str, cx: &mut Context<Self>) {
+        if !cfg!(target_os = "macos") && !cfg!(any(test, feature = "test-support")) {
+            return;
+        }
+        if let Some(folder) = crate::setup::protected_refusal(output, &trek_core::paths::home()) {
+            self.ask_for(Feature::ProtectedFolder(folder), true, cx);
+        }
+    }
+
+    /// Setup step `key` was opened: the checklist ticks it off.
+    pub fn saw_setup_step(&mut self, key: &str, cx: &mut Context<Self>) {
+        if self.settings.onboarding.saw(key) {
+            self.save_settings(cx);
+        }
+    }
+
+    /// The card under the new-thread composer was put away: for good (the checklist stays in
+    /// Settings).
+    pub fn dismiss_setup_card(&mut self, cx: &mut Context<Self>) {
+        self.settings.onboarding.card_dismissed = true;
+        self.save_settings(cx);
+        cx.notify();
+    }
+
+    /// Open setup step `step` from the checklist; done, it comes back to the checklist.
+    pub fn open_setup_step(&mut self, step: crate::onboarding::Step, cx: &mut Context<Self>) {
+        self.open_onboarding(Some(step), cx);
+        self.onboarding_return = Some(Route::Settings(SettingsPage::GetSetUp));
+    }
+
+    /// No agent can answer yet: nothing signed in here, not even an API key or a local model.
+    pub fn needs_an_agent(&self) -> bool {
+        #[cfg(feature = "shots")]
+        if self.no_agent_demo {
+            return true;
+        }
+        self.ready_agents_found().is_empty()
+    }
+
+    /// Install (where it isn't) and sign in to the agent the new-thread screen offers, without a
+    /// terminal: the panel shows how it's going, and the agent is picked once it's ready.
+    pub fn connect_agent(&mut self, cx: &mut Context<Self>) {
+        if self
+            .connect
+            .as_ref()
+            .is_some_and(|c| matches!(c.stage, Stage::Installing | Stage::SigningIn))
+        {
+            return;
+        }
+        let agent = crate::setup::connect_candidate(&self.agents);
+        let Some(setup) = trek_core::catalog::agent_setup(&agent.key()) else {
+            return;
+        };
+        let installed = self
+            .agents
+            .iter()
+            .any(|a| a.agent == agent && a.availability != Availability::NotInstalled);
+        self.connect = Some(Connect {
+            agent: agent.clone(),
+            stage: if installed {
+                Stage::SigningIn
+            } else {
+                Stage::Installing
+            },
+            line: String::new(),
+            url: None,
+        });
+        cx.notify();
+        // The isolated app never runs a real installer or signs in to anything: it walks the
+        // stages, and its mock is the agent that's ready at the end.
+        if trek_core::paths::isolated() || cfg!(any(test, feature = "test-support")) {
+            self.connect_task = Some(self.rehearse_connect(cx));
+            return;
+        }
+        let install = (!installed).then(|| setup.install.to_string());
+        let login = setup.login.to_string();
+        self.connect_task = Some(cx.spawn(async move |this, cx| {
+            if let Some(line) = install {
+                if let Err(why) = run_for_panel(&this, shell(&line), cx).await {
+                    let _ = this.update(cx, |ws, cx| {
+                        ws.connect_failed(format!("The install stopped: {why}"), cx)
+                    });
+                    return;
+                }
+                match look_again(&this, &agent, cx).await {
+                    Some(Availability::Ready) => {
+                        let _ = this.update(cx, |ws, cx| ws.connected(cx));
+                        return;
+                    }
+                    Some(Availability::NeedsLogin) => {}
+                    _ => {
+                        let _ = this.update(cx, |ws, cx| {
+                            ws.connect_failed(
+                                "It installed, but Trek can't find it yet. Try again, or open a new terminal and run it once.".into(),
+                                cx,
+                            )
+                        });
+                        return;
+                    }
+                }
+                let _ = this.update(cx, |ws, cx| {
+                    if let Some(c) = ws.connect.as_mut() {
+                        c.stage = Stage::SigningIn;
+                        c.line.clear();
+                    }
+                    cx.notify();
+                });
+            }
+            // The CLI by the path the scan found it at: a fresh install may not be on PATH yet.
+            let Ok(program) = this.read_with(cx, |ws, _| {
+                ws.agents
+                    .iter()
+                    .find(|a| a.agent == agent)
+                    .and_then(|a| a.path.clone())
+            }) else {
+                return;
+            };
+            let command = with_program(&login, program.as_deref());
+            let signed = run_for_panel(&this, command, cx).await;
+            match look_again(&this, &agent, cx).await {
+                Some(Availability::Ready) => {
+                    let _ = this.update(cx, |ws, cx| ws.connected(cx));
+                }
+                _ => {
+                    let why = match signed {
+                        Err(why) => format!("The sign-in stopped: {why}"),
+                        Ok(()) => "The sign-in ended, but the agent still says it isn't signed in.".into(),
+                    };
+                    let _ = this.update(cx, |ws, cx| ws.connect_failed(why, cx));
+                }
+            }
+        }));
+    }
+
+    /// The connect panel's Cancel: the install or sign-in is stopped (its process ends with the
+    /// task).
+    pub fn cancel_connect(&mut self, cx: &mut Context<Self>) {
+        self.connect_task = None;
+        self.connect = None;
+        cx.notify();
+    }
+
+    /// "Do it in a terminal": the old way, for an install or sign-in that wants one.
+    pub fn connect_in_terminal(&mut self, agent: &AgentId, cx: &mut Context<Self>) {
+        let Some(setup) = trek_core::catalog::agent_setup(&agent.key()) else {
+            return;
+        };
+        let installed = self
+            .agents
+            .iter()
+            .any(|a| a.agent == *agent && a.availability != Availability::NotInstalled);
+        self.connect = None;
+        self.connect_task = None;
+        if installed {
+            cx.emit(WorkspaceEvent::RunInTerminal {
+                command: setup.login.to_string(),
+                cwd: None,
+            });
+        } else {
+            self.install_agent(setup.install, cx);
+        }
+        cx.notify();
+    }
+
+    fn connect_failed(&mut self, why: String, cx: &mut Context<Self>) {
+        if let Some(c) = self.connect.as_mut() {
+            c.stage = Stage::Failed(why);
+        }
+        self.connect_task = None;
+        cx.notify();
+    }
+
+    /// The agent the panel set up is ready: it's what new threads start with.
+    fn connected(&mut self, cx: &mut Context<Self>) {
+        let Some(c) = self.connect.take() else { return };
+        self.connect_task = None;
+        #[cfg(feature = "shots")]
+        {
+            self.no_agent_demo = false;
+        }
+        let ready = self.ready_agents();
+        let agent = if ready.contains(&c.agent) {
+            c.agent.clone()
+        } else {
+            match crate::setup::best_agent(&ready) {
+                Some(a) => a,
+                None => return,
+            }
+        };
+        self.draft_prefs.agent = agent.clone();
+        self.draft_prefs.model = None;
+        self.settings.general.default_agent = agent.key();
+        self.save_settings(cx);
+        cx.emit(WorkspaceEvent::Toast {
+            message: format!("{} is ready. Ask it anything.", c.agent.display_name()),
+            undo: None,
+        });
+        cx.emit(WorkspaceEvent::FocusComposer);
+        cx.notify();
+    }
+
+    /// The isolated app's stand-in for an install and sign-in: each stage for a moment, with
+    /// what a real one prints, and nothing run.
+    fn rehearse_connect(&mut self, cx: &mut Context<Self>) -> gpui_kit::Task<()> {
+        cx.spawn(async move |this, cx| {
+            let steps: [(Option<Stage>, &str); 4] = [
+                (None, "Downloading the installer…"),
+                (None, "Installed to ~/.local/bin"),
+                (Some(Stage::SigningIn), "Opening the sign-in page in your browser…"),
+                (None, "Signed in."),
+            ];
+            for (stage, line) in steps {
+                let stop = this
+                    .update(cx, |ws, cx| {
+                        let Some(c) = ws.connect.as_mut() else {
+                            return true;
+                        };
+                        if let Some(s) = stage {
+                            c.stage = s;
+                        }
+                        c.line = line.to_string();
+                        cx.notify();
+                        false
+                    })
+                    .unwrap_or(true);
+                if stop {
+                    return;
+                }
+                cx.background_executor()
+                    .timer(Duration::from_millis(900))
+                    .await;
+            }
+            let _ = this.update(cx, |ws, cx| ws.connected(cx));
+        })
+    }
+}
+
+/// `line` run by the platform's shell, as a terminal would.
+fn shell(line: &str) -> tokio::process::Command {
+    let mut c = if cfg!(windows) {
+        let mut c = trek_core::procs::async_command("powershell");
+        c.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", line]);
+        c
+    } else {
+        let mut c = trek_core::procs::async_command("/bin/sh");
+        c.args(["-c", line]);
+        c
+    };
+    c.env("PATH", trek_core::detect::login_path());
+    c
+}
+
+/// The sign-in line `login` ("claude auth login") with its program at `path` where the scan
+/// found it, run directly.
+fn with_program(login: &str, path: Option<&std::path::Path>) -> tokio::process::Command {
+    let mut words = login.split_whitespace();
+    let program = words.next().unwrap_or_default();
+    let mut c = match path {
+        Some(p) => trek_core::procs::async_command(p),
+        None => trek_core::procs::async_command(program),
+    };
+    c.args(words);
+    c.env("PATH", trek_core::detect::login_path());
+    c
+}
+
+/// Run `command` for the connect panel: its output shown a line at a time (and a sign-in page
+/// it prints offered), stopped when the panel's task goes or after `CONNECT_LIMIT`.
+async fn run_for_panel(
+    this: &gpui_kit::WeakEntity<Workspace>,
+    mut command: tokio::process::Command,
+    cx: &mut gpui_kit::AsyncApp,
+) -> Result<(), String> {
+    use tokio::io::AsyncBufReadExt as _;
+    command
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .kill_on_drop(true);
+    let (tx, rx) = async_channel::unbounded::<Out>();
+    trek_core::runtime().spawn(async move {
+        let mut child = match command.spawn() {
+            Ok(c) => c,
+            Err(e) => {
+                let _ = tx.send(Out::Done(Err(e.to_string()))).await;
+                return;
+            }
+        };
+        let lines = |r: Option<Box<dyn tokio::io::AsyncRead + Unpin + Send>>| {
+            let tx = tx.clone();
+            async move {
+                let Some(r) = r else { return };
+                let mut lines = tokio::io::BufReader::new(r).lines();
+                while let Ok(Some(l)) = lines.next_line().await {
+                    if tx.send(Out::Line(l)).await.is_err() {
+                        break;
+                    }
+                }
+            }
+        };
+        let out = lines(child.stdout.take().map(|s| Box::new(s) as _));
+        let err = lines(child.stderr.take().map(|s| Box::new(s) as _));
+        let closed = {
+            let tx = tx.clone();
+            async move {
+                while !tx.is_closed() {
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                }
+            }
+        };
+        let done = tokio::select! {
+            status = async {
+                let (_, _, status) = tokio::join!(out, err, child.wait());
+                status
+            } => match status {
+                Ok(s) if s.success() => Ok(()),
+                Ok(s) => Err(match s.code() {
+                    Some(code) => format!("it exited with code {code}"),
+                    None => "it was stopped".into(),
+                }),
+                Err(e) => Err(e.to_string()),
+            },
+            _ = tokio::time::sleep(CONNECT_LIMIT) => Err("it took too long".into()),
+            // The panel's Cancel, or Trek closing: the process ends with `child` (kill_on_drop).
+            _ = closed => return,
+        };
+        let _ = tx.send(Out::Done(done)).await;
+    });
+    while let Ok(out) = rx.recv().await {
+        match out {
+            Out::Line(line) => {
+                let line = trek_core::agent_update::strip_ansi(&line).trim().to_string();
+                if line.is_empty() {
+                    continue;
+                }
+                let alive = this.update(cx, |ws, cx| {
+                    if let Some(c) = ws.connect.as_mut() {
+                        if c.url.is_none() {
+                            c.url = crate::setup::first_url(&line);
+                        }
+                        c.line = line;
+                        cx.notify();
+                    }
+                });
+                if alive.is_err() {
+                    return Err("Trek closed".into());
+                }
+            }
+            Out::Done(done) => return done,
+        }
+    }
+    Err("it was stopped".into())
+}
+
+/// Look for agents again and wait for the scan: where `agent` stands now.
+async fn look_again(
+    this: &gpui_kit::WeakEntity<Workspace>,
+    agent: &AgentId,
+    cx: &mut gpui_kit::AsyncApp,
+) -> Option<Availability> {
+    this.update(cx, |ws, cx| ws.detect_agents(cx)).ok()?;
+    loop {
+        cx.background_executor()
+            .timer(Duration::from_millis(400))
+            .await;
+        let (detecting, found) = this
+            .read_with(cx, |ws, _| {
+                (
+                    ws.detecting,
+                    ws.agents
+                        .iter()
+                        .find(|a| a.agent == *agent)
+                        .map(|a| a.availability.clone()),
+                )
+            })
+            .ok()?;
+        if !detecting {
+            return found;
+        }
+    }
+}

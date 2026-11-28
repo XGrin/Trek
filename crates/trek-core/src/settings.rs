@@ -1384,6 +1384,13 @@ pub struct Onboarding {
     /// The step an unfinished onboarding was left on (its key), so the next launch picks up
     /// there. `None` once it's finished.
     pub step: Option<String>,
+    /// The setup steps opened at least once (their keys): Settings › Get Set Up ticks them off.
+    pub seen: Vec<String>,
+    /// The "Finish setting up" card under the new-thread composer was put away.
+    pub card_dismissed: bool,
+    /// The features Trek has asked for macOS permissions for in context (`asked_for`): each asks
+    /// by itself once; after that only the feature's own button or Settings asks again.
+    pub asked: Vec<String>,
 }
 
 /// The onboarding this build shows. Bump it when onboarding changes enough that everyone should
@@ -1401,6 +1408,29 @@ impl Onboarding {
         self.completed = true;
         self.version = self.version.max(ONBOARDING_VERSION);
         self.step = None;
+    }
+
+    /// Setup step `key` was opened: kept once, for the checklist.
+    pub fn saw(&mut self, key: &str) -> bool {
+        if self.seen.iter().any(|k| k == key) {
+            return false;
+        }
+        self.seen.push(key.to_string());
+        true
+    }
+
+    pub fn has_seen(&self, key: &str) -> bool {
+        self.seen.iter().any(|k| k == key)
+    }
+
+    /// Feature `key` asked for its permissions by itself: never again on its own. False when it
+    /// already had.
+    pub fn ask_once(&mut self, key: &str) -> bool {
+        if self.asked.iter().any(|k| k == key) {
+            return false;
+        }
+        self.asked.push(key.to_string());
+        true
     }
 
     /// Settings that exist but couldn't be read: whoever wrote them was set up, so onboarding
@@ -2519,6 +2549,10 @@ keep_in_tray = false
         // Finishing (or skipping) it keeps it away until the next version, and forgets the step.
         let mut s = old;
         s.onboarding.step = Some("agents".into());
+        // The checklist's ticks and the in-context asks are kept once each.
+        assert!(s.onboarding.saw("agents") && !s.onboarding.saw("agents"));
+        assert!(s.onboarding.has_seen("agents") && !s.onboarding.has_seen("phone"));
+        assert!(s.onboarding.ask_once("dictation") && !s.onboarding.ask_once("dictation"));
         s.onboarding.finish();
         assert!(!s.onboarding.due() && s.onboarding.step.is_none());
         let back: Settings = toml::from_str(&s.to_toml().unwrap()).unwrap();

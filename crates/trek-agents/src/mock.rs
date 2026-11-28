@@ -325,6 +325,12 @@ enum Script {
     /// Write a look as a Trek plugin, turn it on and ask for it (`mock:look`): what
     /// "a Trek look called Dusk" comes to when an agent follows the trek-theme skill.
     Look,
+    /// A computer-use call refused for want of Accessibility, as trek-mcp refuses one
+    /// (`mock:computer-refused`): Trek asks for computer use's permissions.
+    ComputerRefused,
+    /// A command refused a protected folder by macOS (`mock:protected`): Trek offers Full Disk
+    /// Access.
+    Protected,
     /// `gh run watch <id>` run for real, as an agent's command call (Trek's run card).
     WatchRun(String),
     /// `gh pr checks <n>` run for real (a read), as an agent's command call (the PR's card).
@@ -521,6 +527,8 @@ impl Script {
                 // do it: only by its full name.
                 "plugin" if w.starts_with("mock:") => Script::Plugin,
                 "look" if w.starts_with("mock:") => Script::Look,
+                "computer-refused" if w.starts_with("mock:") => Script::ComputerRefused,
+                "protected" if w.starts_with("mock:") => Script::Protected,
                 // The one script that changes files: only when asked for by its full name.
                 "write" if w.starts_with("mock:") => Script::Write(
                     raw.get(i + 1)
@@ -678,6 +686,8 @@ pub fn title(request: &str) -> String {
         Script::Write(_) => "Add a note",
         Script::Plugin => "Make a trail notes plugin",
         Script::Look => "Make a Trek look called Dusk",
+        Script::ComputerRefused => "Check the app's settings window",
+        Script::Protected => "Tidy the notes in Documents",
         Script::WatchRun(_) => "Watch the CI run",
         Script::Checks(_) => "Check the pull request",
         Script::InlineEdit { .. } => "Edit the selection",
@@ -1417,6 +1427,28 @@ impl Session {
             Script::Write(file) => self.write(file.as_deref().unwrap_or("NOTES.md")).await?,
             Script::Plugin => self.plugin().await?,
             Script::Look => self.look().await?,
+            Script::ComputerRefused => {
+                self.refused_call(
+                    "mcp__trek-computer__screenshot",
+                    "the app's window",
+                    "Accessibility permission is missing, so trek-mcp cannot control the mouse or keyboard.",
+                    "I can't see or use other apps until Trek is allowed to: Accessibility and Screen Recording.",
+                )
+                .await?
+            }
+            Script::Protected => {
+                let home = trek_core::paths::home();
+                self.refused_call(
+                    "Bash",
+                    "ls ~/Documents/notes",
+                    &format!(
+                        "ls: {}/Documents/notes: Operation not permitted",
+                        home.display()
+                    ),
+                    "macOS kept me out of ~/Documents, so I couldn't list the notes.",
+                )
+                .await?
+            }
             Script::WatchRun(id) => {
                 self.say("Watching the CI run.").await?;
                 let ok = self
@@ -2664,6 +2696,20 @@ impl Session {
 
     /// Write a look as a plugin (the trek-theme skill's folder), turn it on as `trek plugin
     /// enable` does and ask Trek to switch to it, as an agent does.
+    /// A tool call `title` (`detail`) that fails with `output`, then `answer`.
+    async fn refused_call(&mut self, title: &str, detail: &str, output: &str, answer: &str) -> Step {
+        let id = self.id("tool");
+        self.tool_start(&id, title, detail).await?;
+        self.pause(paced(150)).await?;
+        self.emit(AgentEvent::ToolFinished {
+            id,
+            output: output.to_string(),
+            ok: false,
+        })
+        .await?;
+        self.say(answer).await
+    }
+
     async fn look(&mut self) -> Step {
         let dir = trek_core::plugins::dir().join(LOOK_ID);
         let files = [("plugin.toml", LOOK_MANIFEST), ("look.toml", LOOK_FILE)];
@@ -4756,6 +4802,11 @@ mod tests {
         assert_eq!(Script::parse("mock:mcp", false), Script::Mcp);
         assert_eq!(Script::parse("mock:video", false), Script::Video);
         assert_eq!(Script::parse("mock:computer", false), Script::Computer);
+        assert_eq!(
+            Script::parse("mock:computer-refused", false),
+            Script::ComputerRefused
+        );
+        assert_eq!(Script::parse("mock:protected", false), Script::Protected);
         assert_eq!(
             Script::parse("mock:browser approvals", false),
             Script::Browser

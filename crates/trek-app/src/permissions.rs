@@ -228,6 +228,15 @@ pub fn demo() {
     }
 }
 
+/// One permission as the isolated app shows it (`ask <feature>` in the verify driver), whatever
+/// this unbundled process could read.
+#[cfg(feature = "shots")]
+pub fn demo_set(p: Permission, s: Status) {
+    if let Ok(mut d) = DEMO.lock() {
+        d.get_or_insert_with(Default::default).insert(p, s);
+    }
+}
+
 /// Show macOS's prompt for `p` (see `Permission::grant`).
 pub fn prompt(p: Permission) {
     imp::prompt(p)

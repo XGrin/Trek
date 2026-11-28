@@ -2113,6 +2113,12 @@ fn attention(
             Some(link) => cx.show_system_notification_with_launch(banner, link),
             None => cx.show_system_notification(banner),
         }
+        // The first banner is where macOS asks for Notifications (its own prompt, with no room
+        // for a reason): the card on Trek's window says why, for when the user is back, and
+        // goes by itself once they're allowed.
+        workspace.update(cx, |ws, cx| {
+            ws.ask_for(crate::setup::Feature::Banners, true, cx)
+        });
     }
     if alert.toast {
         let Some(target) = notice_window(workspace, front, cx) else {
@@ -3281,6 +3287,36 @@ impl TrekWindow {
             }
             _ => (None, None),
         };
+        // Trek's own over and under the new-thread composer: an agent to set up when none is
+        // ready, a feature's permissions to allow, and the rest of setup (`setup`).
+        let (setup_above, setup_below) = match &route {
+            Route::Draft { .. } => {
+                let column = self.workspace.read(cx).column();
+                let band = |el: AnyElement, below: bool| {
+                    h_flex()
+                        .w_full()
+                        .justify_center()
+                        .px_6()
+                        .child(
+                            v_flex()
+                                .w_full()
+                                .max_w(column)
+                                .px(px(4.))
+                                .when(below, |el| el.pt(px(14.)))
+                                .when(!below, |el| el.pb(px(16.)))
+                                .child(el),
+                        )
+                        .into_any_element()
+                };
+                (
+                    crate::setup::connect_panel(&self.workspace, cx)
+                        .map(|el| band(el, false))
+                        .or_else(|| crate::setup::ask_card(&self.workspace, cx)),
+                    crate::setup::setup_card(&self.workspace, cx).map(|el| band(el, true)),
+                )
+            }
+            _ => (crate::setup::ask_card(&self.workspace, cx), None),
+        };
         let content = {
             match route {
                 Route::Settings(_) => self.settings.clone().into_any_element(),
@@ -3391,12 +3427,14 @@ impl TrekWindow {
                                                 trek_core::plugins::Surface::NewThread,
                                                 v_flex()
                                                     .w_full()
+                                                    .children(setup_above)
                                                     .children(draft_above)
                                                     .child(Composer::element(
                                                         &self.composer,
                                                         &mut self.composer_changed,
                                                         cx,
                                                     ))
+                                                    .children(setup_below)
                                                     .children(draft_below)
                                                     .into_any_element(),
                                                 crate::plugins::render::Place {
@@ -3460,6 +3498,7 @@ impl TrekWindow {
                                         &self.background_strip,
                                         cx,
                                     ))
+                                    .children(setup_above)
                                     // The composer: Trek's own, or a plugin's around it.
                                     .child(crate::plugins::render::surface(
                                         trek_core::plugins::Surface::Composer,

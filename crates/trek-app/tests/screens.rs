@@ -109,7 +109,8 @@ fn first_run_onboarding_from_an_empty_data_folder() {
         assert!(trek.visible(cx, "ob-start"));
         assert!(!trek.visible(cx, "ob-back"), "nothing to go back to");
 
-        click_after_settling(&trek, cx, "ob-start");
+        // "Set up first" walks the steps ("Get started" goes straight to a thread).
+        click_after_settling(&trek, cx, "ob-setup-first");
         assert!(
             trek.visible(cx, "ob-progress-appearance"),
             "steps with their progress"
@@ -225,7 +226,7 @@ fn someone_set_up_before_sees_the_new_onboarding_once_and_can_skip_it() {
         s.onboarding.completed = true;
         let trek = launch_with(cx, s);
         assert_eq!(trek.read(cx, |ws, _| ws.route.clone()), Route::Onboarding);
-        click_after_settling(&trek, cx, "ob-start");
+        click_after_settling(&trek, cx, "ob-setup-first");
         // Skip setup from any step finishes it: not shown at the next launch.
         trek.click(cx, "ob-skip");
         trek.render(cx);
@@ -261,6 +262,215 @@ fn someone_set_up_before_sees_the_new_onboarding_once_and_can_skip_it() {
         });
         trek.render(cx);
         assert!(trek.visible(cx, "ob-phone-on"));
+    });
+}
+
+/// The way from a first launch to a first answer: Get started is one click to a thread whose
+/// composer is ready, on the best agent here; the message goes and is answered. The rest of setup
+/// waits on a checklist, not in the way.
+#[test]
+fn get_started_is_one_click_to_a_ready_composer_and_a_first_answer() {
+    run(async |cx| {
+        let trek = launch_with(cx, first_run_settings());
+        assert_eq!(trek.read(cx, |ws, _| ws.route.clone()), Route::Onboarding);
+        click_after_settling(&trek, cx, "ob-start");
+        trek.render(cx);
+        assert!(matches!(
+            trek.read(cx, |ws, _| ws.route.clone()),
+            Route::Draft { .. }
+        ));
+        let s = Settings::load();
+        assert!(s.onboarding.completed && !s.onboarding.due());
+        assert_eq!(s.general.default_agent, mock().key(), "the agent that's ready");
+        assert!(trek.visible(cx, "model-pill"), "the composer, ready");
+        assert!(!trek.visible(cx, "connect-agent"), "an agent is ready: nothing to set up");
+        assert!(!trek.visible(cx, "permission-ask"), "nothing asked at launch");
+        assert!(trek_app::permissions::fake::prompted().is_empty());
+
+        // A first answer: type, send.
+        let id = trek.send(cx, "hello");
+        until(cx, "the first answer", |cx| {
+            trek.render(cx);
+            trek.items(cx, &id)
+                .iter()
+                .any(|i| matches!(i, Item::Assistant { text } if !text.is_empty()))
+        });
+    });
+}
+
+/// The rest of setup is a checklist: a card under the new-thread composer (put away for good with
+/// its ×) and Settings › Get Set Up, whose items each open their step alone, Done back to it.
+#[test]
+fn the_rest_of_setup_is_a_checklist_not_a_gate() {
+    run(async |cx| {
+        let trek = launch_with(cx, first_run_settings());
+        click_after_settling(&trek, cx, "ob-start");
+        trek.render(cx);
+        assert!(trek.visible(cx, "setup-card"));
+        trek.click(cx, "setup-card-open");
+        trek.render(cx);
+        assert_eq!(
+            trek.read(cx, |ws, _| ws.route.clone()),
+            Route::Settings(SettingsPage::GetSetUp)
+        );
+        assert!(trek.visible(cx, "setup-done-agents"), "the mock is ready");
+        assert!(!trek.visible(cx, "setup-done-appearance"));
+        trek.click(cx, "setup-item-appearance");
+        trek.render(cx);
+        assert_eq!(trek.read(cx, |ws, _| ws.route.clone()), Route::Onboarding);
+        assert!(trek.visible(cx, "ob-glass") || cfg!(windows));
+        assert!(!trek.visible(cx, "ob-progress-appearance"), "one step, no walk");
+        assert!(!trek.visible(cx, "ob-back"));
+        click_after_settling(&trek, cx, "ob-next"); // Done
+        trek.render(cx);
+        assert_eq!(
+            trek.read(cx, |ws, _| ws.route.clone()),
+            Route::Settings(SettingsPage::GetSetUp)
+        );
+        assert!(trek.visible(cx, "setup-done-appearance"), "ticked off");
+        assert!(Settings::load().onboarding.has_seen("appearance"));
+
+        // The card goes for good.
+        trek.update(cx, |ws, cx| ws.new_thread(cx));
+        trek.render(cx);
+        trek.click(cx, "setup-card-dismiss");
+        trek.render(cx);
+        assert!(!trek.visible(cx, "setup-card"));
+        assert!(Settings::load().onboarding.card_dismissed);
+    });
+}
+
+/// With no agent ready, the new-thread screen offers one to install and sign in to in place (no
+/// terminal), and API keys or a local model beside it. Tests never run an installer: the panel
+/// walks its stages and the agent that's ready at the end is picked.
+#[test]
+fn with_no_agent_the_new_thread_screen_sets_one_up_without_a_terminal() {
+    run(async |cx| {
+        let trek = open(cx);
+        trek.update(cx, |ws, cx| {
+            ws.mock_agent = false;
+            ws.agents.clear();
+            ws.new_thread(cx);
+        });
+        trek.render(cx);
+        assert!(trek.read(cx, |ws, _| ws.needs_an_agent()));
+        assert!(trek.visible(cx, "connect-agent"));
+        assert!(trek.visible(cx, "connect-go"));
+        assert!(trek.visible(cx, "connect-keys") && trek.visible(cx, "connect-local"));
+        trek.click(cx, "connect-go");
+        trek.render(cx);
+        assert!(matches!(
+            trek.read(cx, |ws, _| ws.connect.clone().map(|c| c.stage)),
+            Some(trek_app::setup::Stage::Installing)
+        ));
+        assert!(trek.visible(cx, "connect-cancel"));
+        assert!(!trek.visible(cx, "terminal-dock-title"), "no terminal");
+        // Cancel puts it back as it was.
+        trek.click(cx, "connect-cancel");
+        trek.render(cx);
+        assert!(trek.read(cx, |ws, _| ws.connect.is_none()));
+        assert!(trek.visible(cx, "connect-go"));
+        // The API key way goes to its page.
+        trek.click(cx, "connect-keys");
+        trek.render(cx);
+        assert_eq!(
+            trek.read(cx, |ws, _| ws.route.clone()),
+            Route::Settings(SettingsPage::ApiKeys)
+        );
+        // Through to the end: an agent ready, the panel gone, the agent picked.
+        trek.update(cx, |ws, cx| {
+            ws.new_thread(cx);
+            ws.connect_agent(cx);
+            ws.mock_agent = true;
+        });
+        cx.executor().advance_clock(Duration::from_secs(5));
+        trek.render(cx);
+        assert!(trek.read(cx, |ws, _| ws.connect.is_none()));
+        assert!(!trek.visible(cx, "connect-agent"));
+        assert_eq!(trek.read(cx, |ws, _| ws.draft_prefs.agent.clone()), mock());
+    });
+}
+
+/// Each permission is asked for when its feature first needs it, on a card that says why in one
+/// line: computer use's first call, and a folder macOS refused an agent. Once on its own; it goes
+/// by itself when granted.
+#[test]
+fn permissions_are_asked_for_in_context_once() {
+    use trek_app::permissions::{Permission, Status, fake};
+    use trek_app::setup::Feature;
+    run(async |cx| {
+        let trek = open(cx);
+        let id = trek.update(cx, |ws, cx| {
+            let t = ws
+                .store
+                .create_thread(
+                    Some(&trek.project),
+                    mock(),
+                    None,
+                    trek_core::Effort::Medium,
+                    HandHolding::Auto,
+                )
+                .expect("thread");
+            ws.reload(cx);
+            ws.navigate(Route::Thread(t.id.clone()), cx);
+            t.id
+        });
+        trek.render(cx);
+        assert!(!trek.visible(cx, "permission-ask"));
+        let call = |n: usize| AgentEvent::ToolStarted {
+            id: format!("c{n}"),
+            title: "mcp__trek-computer__screenshot".into(),
+            detail: String::new(),
+        };
+        trek.update(cx, |ws, cx| ws.apply_events(&id, vec![call(1)], cx));
+        trek.render(cx);
+        assert_eq!(
+            trek.read(cx, |ws, _| ws.permission_ask.clone()),
+            Some(Feature::ComputerUse)
+        );
+        assert!(trek.visible(cx, "permission-ask"));
+        // The system's own prompt first.
+        trek.click(cx, "ask-grant-accessibility");
+        assert_eq!(fake::prompted(), [Permission::Accessibility]);
+        // Granted: the card goes within a second.
+        fake::set(Permission::Accessibility, Status::Granted);
+        fake::set(Permission::ScreenRecording, Status::Granted);
+        cx.executor().advance_clock(Duration::from_secs(2));
+        trek.render(cx);
+        assert!(!trek.visible(cx, "permission-ask"));
+        // Not again on its own.
+        fake::set(Permission::Accessibility, Status::NotYet);
+        trek.update(cx, |ws, cx| ws.apply_events(&id, vec![call(2)], cx));
+        assert_eq!(trek.read(cx, |ws, _| ws.permission_ask.clone()), None);
+
+        // macOS kept an agent out of Documents: Full Disk Access, with the folder named.
+        let home = trek_core::paths::home();
+        let refused = vec![
+            AgentEvent::ToolStarted {
+                id: "ls".into(),
+                title: "Bash".into(),
+                detail: "ls ~/Documents/notes".into(),
+            },
+            AgentEvent::ToolFinished {
+                id: "ls".into(),
+                output: format!("ls: {}/Documents/notes: Operation not permitted", home.display()),
+                ok: false,
+            },
+        ];
+        trek.update(cx, |ws, cx| ws.apply_events(&id, refused, cx));
+        trek.render(cx);
+        assert_eq!(
+            trek.read(cx, |ws, _| ws.permission_ask.clone()),
+            Some(Feature::ProtectedFolder("~/Documents".into()))
+        );
+        trek.click(cx, "ask-grant-full-disk");
+        assert_eq!(fake::opened().last(), Some(&Permission::FullDiskAccess));
+        trek.click(cx, "ask-dismiss");
+        trek.render(cx);
+        assert!(!trek.visible(cx, "permission-ask"));
+        let s = Settings::load();
+        assert!(s.onboarding.asked.contains(&"computer-use".to_string()));
+        assert!(s.onboarding.asked.contains(&"protected-folder".to_string()));
     });
 }
 
@@ -337,7 +547,7 @@ fn every_screen_renders_in_both_themes() {
         let pages: Vec<SettingsPage> = trek_app::settings_view::pages().collect();
         // No App Snapshots page where nothing can take one: Linux under a test, which stands in
         // for no desktop here (`tests/snapshots.rs` does, and has the page).
-        let all = if trek_app::words::is_linux() { 17 } else { 18 };
+        let all = if trek_app::words::is_linux() { 18 } else { 19 };
         assert_eq!(pages.len(), all, "every page is listed");
         for choice in [ThemeChoice::Paper, ThemeChoice::Night] {
             theme(cx, choice);

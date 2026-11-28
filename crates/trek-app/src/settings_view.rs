@@ -9,6 +9,7 @@ mod keyboard;
 mod local_models;
 mod mobile;
 mod pages;
+mod setup;
 mod plugins;
 pub mod privacy;
 pub(crate) mod rules;
@@ -80,6 +81,7 @@ fn simulator_needs_a_mac() -> String {
 pub fn page_icon(p: SettingsPage) -> Icon {
     match p {
         SettingsPage::Project => Icon::new(crate::assets::Lucide::FolderCog),
+        SettingsPage::GetSetUp => Icon::new(crate::assets::Lucide::ListChecks),
         SettingsPage::General => Icon::new(IconName::Settings2),
         SettingsPage::Appearance => Icon::new(IconName::Palette),
         SettingsPage::Plugins => Icon::new(crate::assets::Lucide::Puzzle),
@@ -105,6 +107,7 @@ const NAV_GROUPS: &[(&str, &[SettingsPage])] = &[
     (
         "App",
         &[
+            SettingsPage::GetSetUp,
             SettingsPage::General,
             SettingsPage::Appearance,
             SettingsPage::Plugins,
@@ -179,6 +182,7 @@ pub fn page_blurb(p: SettingsPage) -> std::borrow::Cow<'static, str> {
         SettingsPage::LocalModels => format!("Model servers running on {}: {}. Trek finds them on their usual ports.", w.this_computer, w.local_servers).into(),
         SettingsPage::Import => format!("Trek reads, and never changes, the threads other agents keep on {}, so you can browse and continue them here.", w.this_computer).into(),
         SettingsPage::Project | SettingsPage::About => "".into(),
+        SettingsPage::GetSetUp => "What's left of setting Trek up, in any order and whenever you like. Nothing here is needed to start a thread.".into(),
         SettingsPage::General => "What a new thread starts with, and how the composer behaves while an agent works.".into(),
         SettingsPage::Appearance => "Theme, text size, background art and motion.".into(),
         SettingsPage::Plugins => "Looks, companions, sounds and screens of your own: Trek as you'd have it.".into(),
@@ -2934,6 +2938,7 @@ impl SettingsView {
         let mut out: Vec<AnyElement> = vec![];
         match page {
             SettingsPage::Project => out.extend(self.project_page(cx)),
+            SettingsPage::GetSetUp => out.extend(self.get_set_up_page(cx)),
             SettingsPage::General => out.extend(self.general_page(&s, cx)),
             SettingsPage::Appearance => out.extend(self.appearance_page(&s, cx)),
             SettingsPage::Plugins => out.extend(self.plugins_page(cx)),

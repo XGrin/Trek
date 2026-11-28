@@ -1,32 +1,43 @@
-# Onboarding
+# Onboarding and setup
 
 ## What it does
 
-A short intro (the signpost puts itself up while the hiker walks up to it: the post rises out of the ground, then the boards swing on, the upper first, and settle), then one step at a time: Appearance (theme tiles, glass and frost, reduce motion, text size), Permissions (macOS only: Accessibility, Screen & System Audio Recording, Microphone, Speech Recognition, Notifications, Full Disk Access, Local Network — each with its status, the system prompt or the exact System Settings pane, and Trek's icon to drag into list panes), Agents (scan of the agent CLIs, signed in or not, subscription or API key, with Install and Sign in run in the terminal dock; Install uses each vendor's own installer, and for the npm-only agents (Amp, Pi; OpenCode on Windows) on a computer without npm Trek first installs Node.js from nodejs.org into its data folder, or says so when an install stopped for want of npm), API keys, Local models (Ollama, LM Studio, llama.cpp/MLX), Approvals, Phone & machines, and Finish (summary with Change links, first project, Start a thread).
+A short intro (the signpost puts itself up while the hiker walks up to it: the post rises out of the ground, then the boards swing on, the upper first, and settle). **Get started** (as wide as the card row, on the theme's primary fill) finishes onboarding and opens a new thread whose composer is ready, on the best agent signed in here (`setup::best_agent`: Claude Code, Codex, other vendors' agents, an API key, a local model, the mock last). **Set up first** walks the steps instead: Appearance (theme tiles, glass and frost, reduce motion, text size), Agents (scan of the agent CLIs, signed in or not, subscription or API key, with Install and Sign in run in the terminal dock; Install uses each vendor's own installer, and for the npm-only agents (Amp, Pi; OpenCode on Windows) on a computer without npm Trek first installs Node.js from nodejs.org into its data folder, or says so when an install stopped for want of npm), API keys, Local models (Ollama, LM Studio, llama.cpp/MLX), Approvals, Phone & machines, and Finish (summary with Change links, first project, Start a thread).
 
-It shows on a first run and once more when `ONBOARDING_VERSION` (`crates/trek-core/src/settings.rs`) is bumped; quitting part way resumes on the same step (`[onboarding] step`). Skip setup finishes it from any step.
+The rest of setup is a checklist, not a gate: **Settings › Get Set Up** lists every step (and, on a Mac, the permissions list), ticking off what's set up or was opened; each item opens its step alone with **Done** back to the checklist. A small card under the new-thread composer ("Set up the rest when you like · 2 of 7 done") opens it, and its × puts it away for good (Get Set Up has a switch to bring it back).
+
+**No agent ready** (no CLI signed in, no API key, no local model): the new-thread screen shows a panel over the composer that installs and signs in to Claude Code (or signs in to an installed Claude Code or Codex) in place, without a terminal: each line the installer prints, then "Finish signing in in your browser" with the sign-in page; Cancel stops it; a failure offers Try again or Do it in a terminal. "Or use an API key · a local model · another agent" lead to their Settings pages.
+
+**Permissions in context**, nothing asked at launch: a card over the composer, with a line on why, when a feature first needs them. Computer use's first call: Accessibility and Screen Recording. Dictation: macOS's own prompts on the first mic tap; a refused mic shows a toast that opens the pane. The first banner for a thread that finished in the background: Notifications (macOS's prompt goes with the banner; the card waits on Trek's window). An agent refused Documents, Desktop, Downloads or iCloud Drive ("Operation not permitted"): Full Disk Access. Each asks on its own once (`[onboarding] asked`); a button shows macOS's prompt once, then opens the pane; the card goes when they're granted. Local Network is macOS's own prompt when a phone or machine first connects, with Trek's reason in the bundle's `NSLocalNetworkUsageDescription`.
+
+Onboarding shows on a first run and once more when `ONBOARDING_VERSION` (`crates/trek-core/src/settings.rs`) is bumped; quitting part way through Set up first resumes on the same step (`[onboarding] step`). Skip setup finishes it from any step.
 
 ## Reach it as a user
 
-First launch; **Settings → General → Show onboarding again**; ⌘K **Show onboarding**.
+First launch; **Settings → Get Set Up** (or the card under a new thread); **Settings → General → Show onboarding again**; ⌘K **Show onboarding**.
 
 ## Reach it with the CLI
 
 ```sh
+./.agents/skills/verify-trek/scripts/trek-dev start --first-run                 # a first launch: onboarding due
 ./.agents/skills/verify-trek/scripts/trek-dev open onboarding
 ./.agents/skills/verify-trek/scripts/trek-dev control onboarding permissions   # any step key
 ./.agents/skills/verify-trek/scripts/trek-dev control onboarding demo          # agents signed in, Ollama with models, some permissions on
 ./.agents/skills/verify-trek/scripts/trek-dev control onboarding node-missing  # Agents with Node.js missing for Pi (also node-installing, node-failed)
 ./.agents/skills/verify-trek/scripts/trek-dev control wait 2600                # the intro's length
+./.agents/skills/verify-trek/scripts/trek-dev open settings:get-set-up         # the checklist
+./.agents/skills/verify-trek/scripts/trek-dev control setup-demo no-agent      # the new-thread screen with no agent ready (also failed, off)
+./.agents/skills/verify-trek/scripts/trek-dev control ask computer-use         # a permission card (dictation, banners, protected-folder; ask off)
+./.agents/skills/verify-trek/scripts/trek-dev send "mock:computer-refused"     # a computer-use call refused: the card by itself (mock:protected for Full Disk Access)
 ./.agents/skills/verify-trek/scripts/trek-dev screenshot onboarding-agents
 ```
 
-Step keys: `welcome`, `appearance`, `permissions`, `agents`, `providers`, `local-models`, `approvals`, `phone`, `finish`. The isolated app finds no agents and has no permissions of its own, so use `demo` before screenshots that should show a set-up Mac. Don't press the permission buttons from the driver: they open the real System Settings. Nor Install or Install Node.js: they run the agent's real installer afterwards. The Node.js download itself is tested into a temp folder by `cargo test -p trek-core node::tests::real -- --ignored`.
+Step keys: `welcome`, `appearance`, `permissions`, `agents`, `providers`, `local-models`, `approvals`, `phone`, `finish`. The isolated app finds no agents and has no permissions of its own, so use `demo` before screenshots that should show a set-up Mac. Don't press the permission buttons from the driver: they open the real System Settings. Nor Install or Install Node.js on the Agents step: they run the agent's real installer afterwards. The new-thread panel's install button is safe in the isolated app: it rehearses the stages and runs nothing. The Node.js download itself is tested into a temp folder by `cargo test -p trek-core node::tests::real -- --ignored`.
 
 ## Code
 
-`crates/trek-app/src/onboarding.rs` (flow, scan mapping), `onboarding/steps.rs` (views), `onboarding/helper.rs` (the floating drag window), `crates/trek-app/src/permissions.rs`; tests in `crates/trek-app/tests/screens.rs` and `upkeep.rs`.
+`crates/trek-app/src/onboarding.rs` (flow, scan mapping), `onboarding/steps.rs` (views), `onboarding/helper.rs` (the floating drag window), `crates/trek-app/src/setup.rs` (checklist, permission features and card, connect panel), `crates/trek-app/src/workspace/setup.rs` (asking, connecting), `crates/trek-app/src/settings_view/setup.rs` (Settings › Get Set Up), `crates/trek-app/src/permissions.rs`; tests in `crates/trek-app/tests/screens.rs` and `upkeep.rs`.
 
 ## Verify
 
-Every step renders in Night and Paper without clipping; the intro is still with reduce motion; Continue never moves; a permission row flips to Allowed within a second of being granted; Skip setup and Start a thread leave `[onboarding] version` at the current one.
+Get started lands on a draft with the composer ready in one click and nothing asked; every step renders in Night and Paper without clipping; the intro is still with reduce motion; Continue never moves; a permission row flips to Allowed within a second of being granted; Skip setup, Get started and Start a thread leave `[onboarding] version` at the current one; Get started's label reads at 4.5:1 or more on its fill.
