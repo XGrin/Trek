@@ -106,7 +106,9 @@ fn read(tree: &Tree) -> Reading {
         if is_control(node.role()) {
             reading.controls += 1;
             if !node.is_disabled() && !node.is_focusable(&common_filter) {
-                reading.unreachable.push(format!("{:?} {:?}", node.role(), name(node)));
+                reading
+                    .unreachable
+                    .push(format!("{:?} {:?}", node.role(), name(node)));
             }
             match name(node) {
                 Some(_) => reading.named += 1,
