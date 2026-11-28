@@ -925,8 +925,8 @@ impl AiInput {
         };
         let tint = match mode {
             ChatMode::Agent => theme.muted_foreground,
-            ChatMode::Plan => palette::indigo(cx),
-            ChatMode::Ask => palette::sky(cx),
+            // On, at full strength; colour is kept for what needs the user.
+            ChatMode::Plan | ChatMode::Ask => theme.foreground,
         };
         let me = cx.entity();
         Popover::new("ai-mode-menu")

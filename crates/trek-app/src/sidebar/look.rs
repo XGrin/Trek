@@ -37,6 +37,13 @@ pub const SMALL_SIZE: f32 = text::META;
 pub const QUIET: f32 = 0.75;
 /// A settled title: history, never work.
 pub const SETTLED: f32 = 0.6;
+/// What only adds to a title (a time, where an Inbox row is from), a step under the muted ink so
+/// the titles lead.
+pub const SECONDARY: f32 = 0.8;
+/// The ink of [`SECONDARY`] text.
+pub fn secondary(cx: &App) -> Hsla {
+    cx.theme().muted_foreground.opacity(SECONDARY)
+}
 /// The Inbox's wash: the one filled block in the sidebar.
 pub const INBOX_WASH: f32 = 0.06;
 /// The Inbox's corners.

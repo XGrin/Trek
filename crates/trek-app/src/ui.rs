@@ -550,11 +550,29 @@ fn project_fill(hue: f32, dark: bool) -> Hsla {
 
 /// The colour a project's folder icons are tinted with: its badge's ink.
 pub fn project_tint(name: &str, look: &ProjectLook, cx: &App) -> Hsla {
-    project_ink(project_hue(name, look.color), cx.theme().mode.is_dark())
+    project_inks(name, look, cx).1
+}
+
+/// A project's badge fill and ink. Neutral until the user gives the project a colour in its
+/// settings: a hue taken from the name would put one more colour on screen that says nothing
+/// (one accent, plus the colours of what needs the user).
+pub fn project_inks(name: &str, look: &ProjectLook, cx: &App) -> (Hsla, Hsla) {
+    let theme = cx.theme();
+    let dark = theme.mode.is_dark();
+    match look.color {
+        Some(_) => {
+            let hue = project_hue(name, look.color);
+            (project_fill(hue, dark), project_ink(hue, dark))
+        }
+        None => (
+            theme.foreground.opacity(if dark { 0.1 } else { 0.07 }),
+            theme.muted_foreground,
+        ),
+    }
 }
 
 /// Two-letter project badge (T3-style).
-fn monogram_in(name: &str, hue: f32, dark: bool) -> Div {
+fn monogram_in(name: &str, (fill, ink): (Hsla, Hsla)) -> Div {
     let letters: String = {
         let words: Vec<&str> = name
             .split(|c: char| !c.is_alphanumeric())
@@ -578,8 +596,8 @@ fn monogram_in(name: &str, hue: f32, dark: bool) -> Div {
         .justify_center()
         .text_size(px(text::META))
         .font_weight(FontWeight::BOLD)
-        .bg(project_fill(hue, dark))
-        .text_color(project_ink(hue, dark))
+        .bg(fill)
+        .text_color(ink)
         .child(letters)
 }
 
@@ -625,8 +643,7 @@ pub const PROJECT_ICONS: &[(&str, crate::assets::Lucide)] = {
 
 /// A project's badge: its chosen icon or image, else the two-letter monogram, in its colour.
 pub fn project_badge(name: &str, look: &ProjectLook, cx: &App) -> AnyElement {
-    let hue = project_hue(name, look.color);
-    let dark = cx.theme().mode.is_dark();
+    let inks = project_inks(name, look, cx);
     match look.icon.as_deref() {
         Some(spec) if spec.starts_with("file:") => {
             let path = std::path::PathBuf::from(&spec[5..]);
@@ -641,7 +658,7 @@ pub fn project_badge(name: &str, look: &ProjectLook, cx: &App) -> AnyElement {
                 .border_1()
                 .border_color(cx.theme().foreground.opacity(0.1))
                 .object_fit(ObjectFit::Cover)
-                .with_fallback(move || monogram_in(&name, hue, dark).into_any_element())
+                .with_fallback(move || monogram_in(&name, inks).into_any_element())
                 .into_any_element()
         }
         Some(spec) => match PROJECT_ICONS
@@ -656,16 +673,12 @@ pub fn project_badge(name: &str, look: &ProjectLook, cx: &App) -> AnyElement {
                 .flex()
                 .items_center()
                 .justify_center()
-                .bg(project_fill(hue, dark))
-                .child(
-                    Icon::new(*icon)
-                        .size(px(11.))
-                        .text_color(project_ink(hue, dark)),
-                )
+                .bg(inks.0)
+                .child(Icon::new(*icon).size(px(11.)).text_color(inks.1))
                 .into_any_element(),
-            None => monogram_in(name, hue, dark).into_any_element(),
+            None => monogram_in(name, inks).into_any_element(),
         },
-        None => monogram_in(name, hue, dark).into_any_element(),
+        None => monogram_in(name, inks).into_any_element(),
     }
 }
 

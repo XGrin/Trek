@@ -4205,7 +4205,7 @@ impl Composer {
                     .child(
                         Icon::new(crate::assets::Lucide::GitBranch)
                             .small()
-                            .text_color(palette::indigo(cx)),
+                            .text_color(theme.muted_foreground),
                     )
                     .child(
                         div()
@@ -4247,7 +4247,6 @@ impl Composer {
             ),
             Some(g) if g.is_repo => {
                 let name = g.branch.clone().unwrap_or_else(|| "detached HEAD".into());
-                let on_default = g.on_default();
                 let ws_entity = self.workspace.clone();
                 let branches = g.branches.clone();
                 let elsewhere = g.elsewhere.clone();
@@ -4265,11 +4264,9 @@ impl Composer {
                         vec![
                             Icon::new(crate::assets::Lucide::GitBranch)
                                 .size(px(look::ICON))
-                                .text_color(if on_default {
-                                    theme.muted_foreground
-                                } else {
-                                    palette::indigo(cx)
-                                })
+                                // Muted on any branch: the name says which, and colour is
+                                // kept for what needs the user.
+                                .text_color(theme.muted_foreground)
                                 .into_any_element(),
                             div().child(name).into_any_element(),
                         ],
@@ -4601,6 +4598,13 @@ impl Render for Composer {
         // Stop also ends sub-agents still at work after their parent's turn, unless there's a
         // message to send: the parent is free to take it.
         let running = own_turn || (children_working && empty);
+        // The turn waits on the user (its own card above, or a sub-agent's): the button says so,
+        // in the colour of what needs them, rather than offer Stop as if it were at work.
+        let awaiting = thread.as_ref().filter(|_| own_turn).and_then(|t| {
+            let first = |id: &str| ws.live.get(id).and_then(|l| l.permissions.first());
+            let asking = first(&t.id).or_else(|| first(&ws.sub_agent_asking(&t.id)?))?;
+            Some(awaiting_glyph(asking.prompt.as_ref()))
+        });
         let thread_id = thread.as_ref().map(|t| t.id.clone());
         let plugin_thread = thread_id.clone();
         let context = thread
@@ -4683,15 +4687,30 @@ impl Render for Composer {
             Some(note) => reply_hint(self.cmd_enter, follow_up, note),
             None => delivery_hint(self.cmd_enter, follow_up, own_turn),
         };
-        let send = if running {
+        let send = if let Some((glyph, words)) = awaiting {
+            // Not a button: what to answer is on the card, and ⌘. still stops the turn.
+            look::circle("awaiting")
+                .test_support()
+                .role(Role::Label)
+                .aria_value(words)
+                .tip(crate::keys::localize(&format!("{words} · ⌘. stops the turn")).into_owned())
+                .bg(palette::needs_you(cx).opacity(0.16))
+                .child(
+                    Icon::new(glyph)
+                        .size(px(look::ICON))
+                        .text_color(palette::needs_you(cx)),
+                )
+                .into_any_element()
+        } else if running {
+            // Neutral: ember is for "go", amber and red for what needs the user or failed.
             square("stop")
                 .test_support()
                 .cursor_pointer()
                 .tip(crate::keys::localize(&format!("Stop ⌘. · {hint}")).into_owned())
-                .bg(palette::red(cx))
-                .hover(|s| s.opacity(0.9))
+                .bg(theme.foreground)
+                .hover(|s| s.opacity(0.85))
                 // scale: ok, the stop glyph
-                .child(div().size(px(9.)).rounded(px(2.)).bg(on_blue))
+                .child(div().size(px(9.)).rounded(px(2.)).bg(theme.background))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(id) = thread_id.clone() {
                         this.workspace.update(cx, |ws, cx| ws.interrupt(&id, cx));
@@ -5028,7 +5047,7 @@ impl Render for Composer {
                                 Some(why) => SharedString::from(if plan { format!("{why} Turn Plan off to send.") } else { why.clone() }),
                                 None => crate::keys::shared(if plan { "Plan mode is on: the agent plans before it changes anything (⇧⇥)" } else { "Plan mode: the agent plans before it changes anything (⇧⇥)" }),
                             })
-                            .child(Icon::new(crate::assets::Lucide::ListChecks).size(px(look::ICON)).text_color(if plan { palette::indigo(cx) } else { theme.muted_foreground }))
+                            .child(Icon::new(crate::assets::Lucide::ListChecks).size(px(look::ICON)).text_color(if plan { theme.foreground } else { theme.muted_foreground }))
                             .when(!narrow, |p| p.child(div().id("plan-pill-label").test_support().when(plan, |el| el.text_color(theme.foreground).font_medium()).child("Plan")))
                             .on_click({
                                 let unavailable = no_plan.is_some();
@@ -5790,4 +5809,18 @@ fn dark_chip(
         .child(label)
         .when_some(on_click, |el, f| el.on_click(f))
         .into_any_element()
+}
+
+/// The composer's button while a turn waits on the user: a glyph for what it waits for, and the
+/// words a screen reader and the tooltip give.
+fn awaiting_glyph(prompt: Option<&trek_agents::Prompt>) -> (crate::assets::Lucide, &'static str) {
+    use crate::assets::Lucide;
+    match prompt {
+        Some(trek_agents::Prompt::Plan(_)) => (Lucide::ListChecks, "Waiting for you to approve the plan"),
+        Some(trek_agents::Prompt::Questions(_)) => {
+            (Lucide::MessageCircleQuestionMark, "Waiting for your answer")
+        }
+        Some(trek_agents::Prompt::Secret { .. }) => (Lucide::Key, "Waiting for a secret"),
+        None => (Lucide::Hand, "Waiting for your approval"),
+    }
 }

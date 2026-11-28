@@ -76,14 +76,6 @@ fn a_project_has_one_colour_wherever_its_folders_show() {
         let trek = open(cx);
         let id = answered(&trek, cx);
         let project = trek.project.clone();
-        let name = trek
-            .read(cx, |ws, _| {
-                ws.projects
-                    .iter()
-                    .find(|p| p.path == project)
-                    .map(|p| p.name.clone())
-            })
-            .expect("project");
         let tints = |trek: &Trek, cx: &mut TestAppContext| {
             trek.read(cx, |ws, cx| {
                 let t = ws.thread(&id).expect("thread");
@@ -94,12 +86,10 @@ fn a_project_has_one_colour_wherever_its_folders_show() {
                 )
             })
         };
-        // From the name until one's chosen: the badge's ink, the same for the thread, the
-        // screen it's on and the folder.
-        let dark = |cx: &mut TestAppContext| {
-            cx.read(|cx| gpui_kit::component::ActiveTheme::theme(cx).mode.is_dark())
-        };
-        let auto = trek_app::ui::project_ink(trek_app::ui::project_hue(&name, None), dark(cx));
+        // Neutral until one's chosen (a hue from the name would be one more colour that says
+        // nothing): the badge's muted ink, the same for the thread, the screen it's on and the
+        // folder.
+        let auto = cx.read(|cx| gpui_kit::component::ActiveTheme::theme(cx).muted_foreground);
         assert_eq!(tints(&trek, cx), (Some(auto), Some(auto), Some(auto)));
 
         // Chosen in the project's settings: a swatch per colour, and every place follows.
@@ -121,7 +111,8 @@ fn a_project_has_one_colour_wherever_its_folders_show() {
         );
         trek.update(cx, |ws, cx| ws.navigate(Route::Thread(id.clone()), cx));
         trek.render(cx);
-        let blue = trek_app::ui::project_ink(212. / 360., dark(cx));
+        let dark = cx.read(|cx| gpui_kit::component::ActiveTheme::theme(cx).mode.is_dark());
+        let blue = trek_app::ui::project_ink(212. / 360., dark);
         assert_eq!(tints(&trek, cx), (Some(blue), Some(blue), Some(blue)));
         // Paper: the same hue, in Paper's ink.
         cx.update(|cx| trek_app::apply_theme(ThemeChoice::Paper, None, cx));
@@ -129,11 +120,11 @@ fn a_project_has_one_colour_wherever_its_folders_show() {
         let paper = trek_app::ui::project_ink(212. / 360., false);
         assert_eq!(tints(&trek, cx).0, Some(paper));
         assert!(trek.visible(cx, "path-src/"));
-        // Automatic again: back to the name's.
+        // No colour again: neutral, in Paper's muted ink.
         trek.update(cx, |ws, cx| {
             ws.update_project_prefs(&project, |p| p.color = None, cx)
         });
-        let named = trek_app::ui::project_ink(trek_app::ui::project_hue(&name, None), false);
+        let named = cx.read(|cx| gpui_kit::component::ActiveTheme::theme(cx).muted_foreground);
         assert_eq!(tints(&trek, cx).0, Some(named));
         // A draft in the project (its folder chip in the composer) shows it too.
         trek.update(cx, |ws, cx| {

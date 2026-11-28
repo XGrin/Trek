@@ -1516,6 +1516,13 @@ pub fn cached(bar: &Entity<WorkingBar>, tail: Rc<Cell<Option<Pixels>>>, cx: &App
     .into_any_element()
 }
 
+/// `child` drawn lifted up to `tail` when there's room between them, as the bar is: a card
+/// waiting on the user (a plan, an approval) follows a short conversation instead of waiting at
+/// the bottom of an empty window.
+pub(crate) fn lifted(tail: Rc<Cell<Option<Pixels>>>, child: AnyElement) -> AnyElement {
+    Lift { tail, child }.into_any_element()
+}
+
 /// How far the bar is lifted to sit under a transcript ending at `tail` (the bar's own place
 /// starts at `top`): up to the transcript's end, never down.
 fn lift(top: Pixels, tail: Option<Pixels>) -> Pixels {

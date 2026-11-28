@@ -494,6 +494,9 @@ pub struct ThreadView {
     /// Where the transcript's last row ends on screen, as last laid out (`None` when it's out of
     /// view): the working bar sits just under it when the transcript doesn't reach the bar.
     pub tail: std::rc::Rc<std::cell::Cell<Option<Pixels>>>,
+    /// The same while a card waits on the user under the transcript (`tail` is `None` then), a
+    /// gap below it: the card is drawn up there (`working_bar::lifted`).
+    card_tail: std::rc::Rc<std::cell::Cell<Option<Pixels>>>,
     /// The view's height, as last laid out (zero before the first): the footer cards size against
     /// it, not the window's — chrome and the composer take their share first. The whole view, not
     /// the transcript: a taller card shrinks the transcript, so that measure would chase itself.
@@ -819,6 +822,7 @@ impl ThreadView {
             opened: None,
             sub_revealed: None,
             tail: Default::default(),
+            card_tail: Default::default(),
             room: Default::default(),
             expanded_gen: 0,
             revealed: 0,
@@ -4644,8 +4648,9 @@ impl ThreadView {
             .gap(px(10.))
             .p(px(14.))
             .rounded(px(fluent::surface(radius::CARD)))
+            // The neutral line every card has: the one colour on it is its "Approve and start".
             .border_1()
-            .border_color(fluent::stroke(palette::indigo(cx).opacity(0.45), cx))
+            .border_color(theme.border)
             .bg(theme.secondary)
             .child(
                 h_flex()
@@ -4654,7 +4659,7 @@ impl ThreadView {
                     .child(
                         Icon::new(crate::assets::Lucide::ListChecks)
                             .small()
-                            .text_color(palette::indigo(cx)),
+                            .text_color(theme.muted_foreground),
                     )
                     .child(div().font_semibold().child(format!("{agent}'s plan"))),
             )
@@ -5533,8 +5538,14 @@ impl Render for ThreadView {
         let footer = self.live_footer(window, cx);
         // Where the last row ends is noted as it's laid out below; until then (and when it's out
         // of view, or a card sits under it) there's no tail.
-        let tail = self.tail.clone();
-        let forget = canvas(move |_, _, _| tail.set(None), |_, _, _, _| {})
+        let (tail, card_tail) = (self.tail.clone(), self.card_tail.clone());
+        let forget = canvas(
+            move |_, _, _| {
+                tail.set(None);
+                card_tail.set(None);
+            },
+            |_, _, _, _| {},
+        )
             .absolute()
             .size_0();
         let room = {
@@ -5552,7 +5563,13 @@ impl Render for ThreadView {
                 .child(self.empty_state(cx))
                 .children(footer);
         };
-        let tail = (footer.is_none()).then(|| self.tail.clone());
+        // Where the last row's end is noted: for the working bar, or with a card up, for it.
+        let tail = if footer.is_none() {
+            (self.tail.clone(), px(0.))
+        } else {
+            (self.card_tail.clone(), px(CARD_GAP))
+        };
+        let footer = footer.map(|f| crate::working_bar::lifted(self.card_tail.clone(), f));
         let last = rows.rows.len() - 1;
         let view = cx.entity().downgrade();
         let ws = self.workspace.read(cx);
@@ -5618,13 +5635,13 @@ impl Render for ThreadView {
                                         .filter(|(at, _)| flashes(&rows.rows, *at, ix))
                                         .map(|(_, seq)| seq);
                                     let el = ThreadView::render_row(row, ix, flash, &view, &at, cx);
-                                    match tail.clone().filter(|_| ix == last) {
-                                        Some(tail) => v_flex()
+                                    match Some(tail.clone()).filter(|_| ix == last) {
+                                        Some((tail, gap)) => v_flex()
                                             .w_full()
                                             .child(el)
                                             .child(
                                                 canvas(
-                                                    move |b, _, _| tail.set(Some(b.bottom())),
+                                                    move |b, _, _| tail.set(Some(b.bottom() + gap)),
                                                     |_, _, _, _| {},
                                                 )
                                                 .w_full()
@@ -5646,6 +5663,9 @@ impl Render for ThreadView {
             .children(footer)
     }
 }
+
+/// Between the transcript's last row and a card lifted up under it.
+const CARD_GAP: f32 = 12.;
 
 /// Room under the transcript's last line, so it ends clear of the working bar and composer. As
 /// tall as the "Jump to latest" band: scrolling up a little shows the band in that room, under

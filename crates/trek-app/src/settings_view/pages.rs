@@ -2662,11 +2662,11 @@ impl SettingsView {
                     w.update(cx, |ws, cx| set_project_icon(ws, &p2, None, cx))
                 })
         });
-        // Colour: from the name, or one of a few that stay apart.
+        // Colour: none (a neutral badge), or one of a few that stay apart.
         let colors = {
             let dark = cx.theme().mode.is_dark();
             let ring = cx.theme().foreground.opacity(0.75);
-            let options = std::iter::once((None, "Automatic: from the name".to_string())).chain(
+            let options = std::iter::once((None, "None: a neutral badge".to_string())).chain(
                 ui::PROJECT_COLORS
                     .iter()
                     .map(|(name, hue)| (Some(*hue), name.to_string())),
@@ -2694,13 +2694,11 @@ impl SettingsView {
                     .tip(name.clone())
                     .when(hue.is_none(), |el| el.mr(px(4.)))
                     .child({
-                        let ink = ui::project_ink(ui::project_hue(&project.name, hue), dark);
-                        // Automatic is a ring in the name's colour, so it doesn't read as one of the picks.
                         let dot = div().size_full().rounded_full();
-                        if hue.is_none() {
-                            dot.border_2().border_color(ink)
-                        } else {
-                            dot.bg(ink)
+                        // No colour is a neutral ring, as the badge is then, so it doesn't read as one of the picks.
+                        match hue {
+                            None => dot.border_2().border_color(cx.theme().muted_foreground),
+                            Some(_) => dot.bg(ui::project_ink(ui::project_hue(&project.name, hue), dark)),
                         }
                     })
                     .on_click(move |_, _, cx| {

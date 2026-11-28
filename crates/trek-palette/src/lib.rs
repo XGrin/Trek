@@ -22,7 +22,8 @@ const INDIGO: (u32, u32) = (0x8B8CFF, 0x5B5BD6);
 const EMERALD: (u32, u32) = (0x3FCF8E, 0x177D4E);
 const RED: (u32, u32) = (0xFF5A5F, 0xCC343A);
 const SKY: (u32, u32) = (0x5AA9FF, 0x2B6CC4);
-/// The composer's send and voice ✓ buttons: a blue fill under a white glyph.
+/// Windows' accent (Fluent blue): the composer's send and voice ✓ buttons there, and its one
+/// accent elsewhere. A Mac's send wears ember, its one accent.
 const SEND: (u32, u32) = (0x3D6EEB, 0x2A5FE4);
 /// A `/` command or skill accepted into the composer: plain blue text (its ghost completion is
 /// the same blue, faded).
@@ -94,15 +95,27 @@ pub fn red(cx: &App) -> Hsla {
 pub fn sky(cx: &App) -> Hsla {
     pick(cx, SKY)
 }
+/// The send button's fill, and the accent wherever Trek wears one beside it: one accent on screen,
+/// ember on a Mac (as the plan card's "Approve and start"), Fluent blue on Windows; a theme with
+/// an accent of its own brings it.
 pub fn send(cx: &App) -> Hsla {
     if let Some(a) = theme_accent(cx) {
         return a.accent;
     }
-    pick(cx, SEND)
+    if cfg!(windows) {
+        pick(cx, SEND)
+    } else {
+        ember_fill(cx)
+    }
 }
-/// The glyph on a [`send`] fill: white, or the theme's ink for its accent.
+/// The glyph on a [`send`] fill: white on Windows' blue, the ink for ember on a Mac, or the
+/// theme's ink for its accent.
 pub fn on_send(cx: &App) -> Hsla {
-    theme_accent(cx).map_or(gpui_kit::white(), |a| a.on_accent)
+    match theme_accent(cx) {
+        Some(a) => a.on_accent,
+        None if cfg!(windows) => gpui_kit::white(),
+        None => on_ember(cx),
+    }
 }
 /// The ink on an [`ember`] fill (a button, a count badge): the theme's own primary text, which is
 /// dark on Night (white on its ember is 2.6:1) and white on Paper; a theme with its own accent
