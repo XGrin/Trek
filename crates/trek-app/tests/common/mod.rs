@@ -203,6 +203,9 @@ pub fn run(test: impl AsyncFnOnce(&mut TestAppContext)) {
 pub fn settings() -> Settings {
     let mut s = Settings::default();
     s.onboarding.finish();
+    // Set up long since: the setup card under new threads put away (it draws once more as it
+    // first shows, which tests counting draws would see; `screens.rs` tests the card).
+    s.onboarding.card_dismissed = true;
     s.general.default_agent = mock().key();
     s.general.hand_holding = HandHolding::Supervised;
     s.general.auto_title = false;
