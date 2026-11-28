@@ -823,7 +823,10 @@ mod tests {
 
     #[test]
     fn a_slow_login_shell_is_given_up_on() {
-        let fixture = || std::process::Command::new(trek_test_fixtures::bin("fixture"));
+        // Found (and built, when the checkout is newer than it: CI's every run) before the clock
+        // starts: only giving up on the shell is timed.
+        let bin = trek_test_fixtures::bin("fixture");
+        let fixture = || std::process::Command::new(&bin);
         let started = std::time::Instant::now();
         let out = shell_output(fixture().args(["sleep", "30"]), Duration::from_millis(200));
         assert_eq!(out, None);
