@@ -1,6 +1,6 @@
 {
  "schemaVersion": 2,
- "generatedAt": "2026-11-22T16:30:00Z",
+ "generatedAt": "2026-11-28T23:43:08Z",
  "title": "Design System: trekdesktop.com",
  "extensions": {
   "colorMeta": {
@@ -426,6 +426,10 @@
    {
     "name": "phone",
     "value": "720px"
+   },
+   {
+    "name": "window-phone-layout",
+    "value": "560px"
    }
   ]
  },
@@ -467,11 +471,18 @@
    "description": "A group hanging off the line: its name and count, then its items run together with middots; a tag for what is Mac only, partial or a preview.",
    "html": "<div class=\"r\"><h3>Native <span>8</span></h3><ul><li>A menu bar or tray icon</li><li>Updates itself, never mid-turn</li><li>Linux <em>Preview</em></li></ul></div>",
    "css": ":host{--paper:#F2EFF6;--wash:#DAD2EC;--ink:#1F1714;--ink-2:#463C47;--line:rgb(31 23 20 / 0.18);--stroke:#1F1714;--ember:#EE5A24;--ember-hover:#F26A37;--on-ember:#1F1714;--raised:#FBFAFD;--out:cubic-bezier(0.16,1,0.3,1);font-family:'Hanken Grotesk',ui-sans-serif,system-ui,sans-serif;color:var(--ink);} .r{display:grid;grid-template-columns:200px 1fr;gap:12px 40px;padding:22px 0 28px;border-top:1px solid var(--line);} h3{margin:0;font:650 22px/1.2 'Bricolage Grotesque',sans-serif;letter-spacing:-0.02em;} h3 span{font:500 14px 'Hanken Grotesk',sans-serif;color:var(--ink-2);} ul{margin:0;padding:0;font-size:16.5px;line-height:1.75;} li{display:inline;} li+li::before{content:'·';margin:0 .6em;color:var(--ink-2);} em{font:600 12px/1.2 'Hanken Grotesk',sans-serif;font-style:normal;padding:2px 6px 3px;border-radius:5px;box-shadow:inset 0 0 0 1px var(--line);color:var(--ink-2);}"
+  },
+  {
+   "name": "Code",
+   "kind": "text",
+   "description": "Code in the reading pages (privacy, terms, the blog): JetBrains Mono, a faint ink wash, inline at 0.88em with tag corners, blocks at 13.5/1.6 on the 14 px radius.",
+   "html": "<div class=\"doc\"><p>Set <code>DO_NOT_TRACK</code> to turn it off.</p><pre><code>claude --resume</code></pre></div>",
+   "css": ".doc code{font-family:\"JetBrains Mono\",ui-monospace,monospace;font-size:.88em;font-weight:400;line-height:1;padding:2px 5px;border-radius:5px;background:color-mix(in srgb,var(--ink) 7%,transparent)}\n.doc pre{margin:0 0 18px;padding:14px 16px;overflow-x:auto;border-radius:14px;background:color-mix(in srgb,var(--ink) 6%,transparent);font-family:\"JetBrains Mono\",ui-monospace,monospace;font-size:13.5px;line-height:1.6;tab-size:2}\n.doc pre code{padding:0;border-radius:0;background:none;font:inherit}"
   }
  ],
  "narrative": {
   "northStar": "One line",
-  "overview": "Every agent, one trail, drawn as one ink line that runs the whole page. The first screen stands in\na field of characters, the agents' own output running in rows, that thins out to nothing at the\ndesk; there the one line takes over. It is the desk under Trek's window, turns down the right edge,\nbecomes the ground the two phones stand on, runs down the left edge past everything Trek does,\ncloses round \"your computer and phone\", and stops at the Download button, over the same field of\ncharacters lying still. The ember dot at the line's head is the thread that needs you: it carries\n\"Run ./migrate?\" from the desk to the phone, where its Allow is tapped, and rests at Download. The\nline is drawn exactly to the dot as the page scrolls, never past it; scrolled to the end, the line\nis whole.\n\nThe world is paper and ink: a pale lilac paper by day, a deep violet-black at night, a 512 px paper\ntooth over both, one ink weight for the line and the drawings, and ember for the one thing that\nneeds you. Type is two grotesques, upright, and a monospace face for the field only.",
+  "overview": "Every agent, one trail, drawn as one ink line that runs the whole page. The first screen stands in\na field of characters, the agents' own output running in rows, that thins out to nothing at the\ndesk; there the one line takes over. It is the desk under Trek's window, turns down the right edge,\nbecomes the ground the two phones stand on, runs down the left edge past everything Trek does,\ncloses round \"your computer and phone\", and stops at the Download button, over the same field of\ncharacters lying still. The ember dot at the line's head is the thread that needs you: it carries\n\"Run ./migrate?\" from the desk to the phone, where its Allow is tapped, and rests at Download. The\nline is drawn exactly to the dot as the page scrolls, never past it; scrolled to the end, the line\nis whole.\n\nThe world is paper and ink: a pale lilac paper by day, a deep violet-black at night, a 512 px paper\ntooth over both, one ink weight for the line and the drawings, and ember for the one thing that\nneeds you. Type is two grotesques, upright, and a monospace face for the field and for code in the reading pages.",
   "keyCharacteristics": [
    "One line, one dot, one ember. Ember is the dot, the main button, the caret in the field, and the",
    "The character field is text, not a picture: rows built once and slid by CSS transforms. A click",
