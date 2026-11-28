@@ -418,9 +418,7 @@ pub fn spoken(tip: &str) -> SharedString {
         && tip.ends_with(')')
     {
         let inside = &tip[open + 2..tip.len() - 1];
-        let keys = inside
-            .chars()
-            .any(|c| matches!(c, '⌘' | '⌥' | '⇧' | '⌃' | '↩' | '⎋'))
+        let keys = crate::keys::has_glyphs(inside)
             || ["Ctrl+", "Alt+", "Shift+", "Win+"]
                 .iter()
                 .any(|k| inside.contains(k));
