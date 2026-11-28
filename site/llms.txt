@@ -29,3 +29,10 @@ Licensed Apache-2.0. No account and no Trek server: threads, keys and settings s
 - [Home](https://trekdesktop.com/)
 - [Privacy](https://trekdesktop.com/privacy/)
 - [Terms](https://trekdesktop.com/terms/)
+- [Blog](https://trekdesktop.com/blog/)
+
+## Blog
+
+- [Get a phone notification when Claude Code needs approval](https://trekdesktop.com/blog/claude-code-phone-notifications/): a Notification hook and ntfy, and answering from the phone with Trek
+- [Run coding agents in parallel with git worktrees](https://trekdesktop.com/blog/parallel-coding-agents-git-worktrees/): the git commands, the catches, and worktrees in Trek
+- [Run Claude Code and Codex side by side](https://trekdesktop.com/blog/claude-code-and-codex-side-by-side/): two terminals, one AGENTS.md, and one agent checking the other

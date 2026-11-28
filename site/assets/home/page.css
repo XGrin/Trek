@@ -41,6 +41,23 @@
 .doc tbody th { font-family: var(--display); font-weight: 650; white-space: nowrap; padding-right: 20px; }
 .updated { margin-top: 40px !important; font-size: 15px; color: var(--ink-2); }
 
+/* The blog: the list of posts, a post's date, its code and its ending. */
+.posts { list-style: none; margin: 0; padding: 0; max-width: 68ch; }
+.posts li { padding: 26px 0 28px; border-top: 1px solid var(--line); }
+.posts li:last-child { border-bottom: 1px solid var(--line); }
+.posts h2 { margin: 0 0 8px; font-size: clamp(1.45rem, 2.3vw, 1.75rem); line-height: 1.15; }
+.posts h2 a { text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; transition: text-decoration-color 160ms ease-out; }
+.posts h2 a:hover { text-decoration-color: currentColor; }
+.posts p { margin: 0; font-size: 17px; line-height: 1.55; color: var(--ink-2); }
+.posts time, .post-date { display: block; font-size: 15px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.posts time { margin-top: 12px; }
+.post-date { margin-top: 18px; }
+.doc pre { margin: 0 0 18px; padding: 14px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; background: color-mix(in srgb, var(--ink) 6%, transparent); font: 400 13.5px/1.6 "JetBrains Mono", ui-monospace, monospace; tab-size: 2; }
+.doc pre code { padding: 0; border-radius: 0; background: none; font: inherit; }
+.post-end { margin-top: 48px; padding-top: 26px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.post-end p { width: 100%; margin: 0 0 6px; }
+.post-end .text-link { font-weight: 600; padding: 12px 6px; }
+
 /* Not found. */
 .lost { min-height: calc(100svh - 120px); display: flex; flex-direction: column; justify-content: center; padding-top: 120px; padding-bottom: 80px; }
 .lost h1 { font-size: clamp(2.8rem, 6vw, 5rem); line-height: 1; font-weight: 680; letter-spacing: -0.026em; }
@@ -58,7 +75,7 @@
 }
 
 @media print {
-  .bar, .skip, .field, .spine, .contents, .foot .lockup { display: none !important; }
+  .bar, .skip, .field, .spine, .contents, .post-end, .foot .lockup { display: none !important; }
   .page { background: #fff !important; }
   body, .doc, .read-head .lede { color: #000 !important; }
   .read-head { padding-top: 0; }
