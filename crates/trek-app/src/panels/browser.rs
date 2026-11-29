@@ -884,6 +884,15 @@ thread_local! {
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 enum Msg {
     Title(u64, String),
+    /// `watch_load` gave up on tab `tab`'s load number `seq`: sent through the channel the
+    /// view's own events come by, so it's weighed after any of them already sent (a page that
+    /// committed and finished while the panel was busy isn't then taken for a failure).
+    LoadStalled {
+        tab: u64,
+        seq: u64,
+        url: String,
+        why: &'static str,
+    },
     Load {
         tab: u64,
         finished: bool,
@@ -1043,6 +1052,17 @@ fn form_guard(id: u64, on: bool) {
 #[derive(Clone, Copy)]
 pub(crate) struct ParentWindow(raw_window_handle::RawWindowHandle);
 
+/// Whether `watch_load` should give up on a load that hasn't committed: its view stopped
+/// loading without a page (`loading` now, `seen_loading` at any look so far), never started
+/// within 1.5 s, or has been loading for 90 s. A view still loading is waited on, however slow
+/// the network or its web process is to start.
+fn load_stalled(loading: bool, seen_loading: bool, elapsed: Duration) -> bool {
+    if loading {
+        return elapsed >= Duration::from_secs(90);
+    }
+    seen_loading || elapsed >= Duration::from_millis(1500)
+}
+
 impl ParentWindow {
     /// `None` where there's no native window (GPUI's test windows), and on Linux where a web view
     /// can't go (`linux_gtk::web_view_parent`).
@@ -1105,6 +1125,11 @@ impl Page {
             nav_seq: 1,
             committed_seq: 0,
         }
+    }
+
+    /// Load number `seq` is still the one asked for, and nothing has committed for it.
+    fn uncommitted(&self, seq: u64) -> bool {
+        self.nav_seq == seq && self.committed_seq < seq
     }
 
     /// The panel asked for a new load; its number, for `watch_load`.
@@ -3144,12 +3169,17 @@ impl BrowserPanel {
         self.sync_views(cx);
     }
 
-    /// WKWebView shows nothing when a load fails, so notice it and show Trek's error page.
-    /// (WebView2 shows an error page of its own, and says so: see `native::watch`.)
+    /// WKWebView shows nothing when a load fails, so notice it and show Trek's error page. Only
+    /// the Mac's: WebView2 shows an error page of its own and says so (`native::watch`), and
+    /// WebKitGTK says every load that failed (`webkitgtk.rs`'s load-failed, which Trek leaves
+    /// alone for one only cancelled or replaced). Watched there, a page slow to commit, or one
+    /// that committed while the panel was busy, was taken for a failure: Trek's error page went
+    /// over a page that had loaded.
     fn watch_load(&mut self, id: u64, seq: u64, url: String, cx: &mut Context<Self>) {
-        if url.starts_with("trek://") || cfg!(windows) {
+        if url.starts_with("trek://") || !cfg!(target_os = "macos") {
             return;
         }
+        let tx = self.tx.clone();
         let task = cx.spawn(async move |this, cx| {
             let started = Instant::now();
             let mut seen_loading = false;
@@ -3159,19 +3189,27 @@ impl BrowserPanel {
                     .await;
                 let state = this.update(cx, |this, cx| {
                     let tab = this.tab_mut(id)?;
-                    if tab.page.nav_seq != seq || tab.page.committed_seq >= seq {
+                    if !tab.page.uncommitted(seq) {
                         return None;
                     }
                     Some(native::is_loading(tab.view.read(cx).raw()))
                 });
                 let Ok(Some(loading)) = state else { return };
                 seen_loading |= loading;
-                if loading && started.elapsed() < Duration::from_secs(90)
-                    || !seen_loading && started.elapsed() < Duration::from_millis(1500)
-                {
+                if !load_stalled(loading, seen_loading, started.elapsed()) {
                     continue;
                 }
-                let _ = this.update(cx, |this, cx| this.show_load_error(id, url, cx));
+                let why = match (loading, seen_loading) {
+                    (true, _) => "still loading after 90 s",
+                    (false, true) => "stopped without a page",
+                    (false, false) => "never started",
+                };
+                let _ = tx.try_send(Msg::LoadStalled {
+                    tab: id,
+                    seq,
+                    url,
+                    why,
+                });
                 return;
             }
         });
@@ -3242,6 +3280,15 @@ impl BrowserPanel {
                 }
                 #[cfg(not(target_os = "macos"))]
                 let _ = (id, opener, url, size);
+            }
+            Msg::LoadStalled { tab, seq, url, why } => {
+                // Still the load the watch was for, and still nothing committed, now that the
+                // view's events sent before this one have been taken in.
+                let stalled = self.tab_mut(tab).is_some_and(|t| t.page.uncommitted(seq));
+                if stalled {
+                    tracing::info!("browser: {} {why}: Trek's error page", for_log(&url));
+                    self.show_load_error(tab, url, cx);
+                }
             }
             Msg::Closed(id) => {
                 if self.tabs.iter().any(|t| t.id == id) {
@@ -6436,10 +6483,39 @@ mod tests {
     use super::{
         DRAWN_DARK_JS, ERROR_URL, FAVICON_MAX_BYTES, Page, SAFARI_FALLBACK, START_URL,
         decode_favicon, download_favicon, error_page_why, extract_title, favicon_url, for_log,
-        force_dark_js, from_view, from_webview2, host_of, normalize, plist_version,
+        force_dark_js, from_view, from_webview2, host_of, load_stalled, normalize, plist_version,
         safari_user_agent, same_origin, scheme_lags_a_load, snap_frame, to_view, to_webview2,
     };
     use gpui_kit::ImageFormat;
+
+    /// A load still under way is waited on however long it takes to commit; one that stopped
+    /// without a page, never started, or hangs is given up on.
+    /// The watch's verdict is weighed after the view's events sent before it: a page that
+    /// committed while the panel was busy is no failure, and a newer load makes it stale.
+    #[test]
+    fn a_page_that_committed_meanwhile_is_no_failure() {
+        let mut page = Page::new("https://example.net/");
+        assert!(page.uncommitted(1), "nothing yet");
+        page.loaded(false, "https://example.net/".into());
+        page.loaded(true, "https://example.net/".into());
+        assert!(!page.uncommitted(1), "it committed");
+        let seq = page.navigating();
+        assert!(page.uncommitted(seq));
+        page.navigating();
+        assert!(!page.uncommitted(seq), "a newer load was asked for");
+    }
+
+    #[test]
+    fn a_load_under_way_is_waited_on() {
+        use std::time::Duration;
+        let ms = Duration::from_millis;
+        assert!(!load_stalled(true, true, ms(2_300)), "slow to commit");
+        assert!(!load_stalled(true, true, ms(89_000)));
+        assert!(load_stalled(true, true, ms(90_000)), "hung");
+        assert!(load_stalled(false, true, ms(400)), "stopped without a page");
+        assert!(!load_stalled(false, false, ms(1_400)), "not started yet");
+        assert!(load_stalled(false, false, ms(1_500)), "never started");
+    }
 
     /// The log names a page without what sign-ins put in its address: the query, the fragment, a
     /// name and password.
