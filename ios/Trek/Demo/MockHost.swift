@@ -1176,6 +1176,18 @@ final class MockHost: Backend {
         }
         rewritten[id] = seq[id]
 
+        // The answer whose list items the iPhone cut short with "…" (2026-11-29), word for word.
+        id = "t-wrap"
+        threads.insert(t(id, "Trek dev", "p-trek", "claude-code", "claude-opus-5-5", .idle, section: .inbox,
+                         branch: "main", ago: 2), at: 6)
+        seq[id] = 0
+        items[id] = []
+        for (body, at, extras) in DemoMac.wrapThread(endingAt: now) {
+            add(id, body, at: at)
+            if let extras, let last = items[id]?.indices.last { items[id]?[last].extras = extras }
+        }
+        rewritten[id] = seq[id]
+
         // Stopped at its agent's usage limit, with a message waiting for the reset.
         id = "t-limit"
         var limited = t(id, "Port the docs search to Rust", "p-atlas", "claude-code", "claude-opus-5-5", .idle, section: .inbox,

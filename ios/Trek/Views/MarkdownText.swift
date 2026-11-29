@@ -54,12 +54,18 @@ struct MarkdownBlockView: View {
 
     var body: some View {
         switch block {
+        // Text keeps the height of all its lines: a row is measured with no limit on its height
+        // and then laid out in exactly that height (`TranscriptCell`), and a stack laid out in a
+        // set height shares it out between whatever can give some up. A `Text` can, by dropping
+        // its last lines for "…" (an answer's long list items were cut so on the iPhone).
         case .heading(let level, let s):
             RichMathText(markdown: s, size: level <= 1 ? size * 1.3 : size * 1.12, weight: .semibold)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4)
                 .accessibilityAddTraits(.isHeader)
         case .paragraph(let s):
             RichMathText(markdown: s, size: size).lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
         case .rule:
             Rectangle().fill(Trek.border).frame(height: 1)
                 .padding(.vertical, 4)

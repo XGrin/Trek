@@ -69,3 +69,52 @@ extension DemoMac {
     ![Settings, after](docs/screens/settings-after.png)
     """
 }
+
+/// A demo thread holding the answer whose list items the iPhone cut short with "…" (2026-11-29,
+/// `t-wrap`), word for word: bold lead-ins, nested bullets, a table, a picture, a long path.
+extension DemoMac {
+    static func wrapThread(endingAt now: Int64) -> [(ItemBody, Int64?, ItemExtras?)] {
+        let m: Int64 = 60_000
+        return [
+            (.user(text: "Merge onboarding, then tell me where the release stands.", images: 0), now - 9 * m, nil),
+            (.assistant(text: wrapAnswer, streaming: false), nil, nil),
+            (.turnEnd(tookSecs: 1_412), now - 2 * m, nil),
+        ]
+    }
+
+    static let wrapAnswer = """
+    ---
+
+    **Done**
+    - **Onboarding is merged** (PR #117). It passed CI and the live checks on macOS, Windows and Linux. Measured on the same script before and after:
+
+    | From first launch | Before | After |
+    |---|---|---|
+    | Screens to a ready composer | 10 | 2 |
+    | Clicks to a ready composer | 9 | 1 |
+    | Actions to a first answer | 11 | 3 |
+    | Permission prompts on the way | one step listing 7 | 0 |
+
+    ![After: one click to a ready composer](/private/tmp/claude-501/-Users-tobias-Library-Application-Support-dev-trek-Trek-worktrees-Trek-onboarding-a-composer-in-one/dfa05949-44c3-4132-afa5-f8d651758b2d/scratchpad/shots/after-02.png)
+
+    - **Get started opens a thread** with the composer ready, on the best agent already signed in. With no agent signed in, a panel installs and signs in to Claude Code, or offers an API key, a local model or another agent instead. Set up first still walks the steps.
+    - **Each permission is asked for when a feature first needs it,** with a one-line reason. The rest of setup is a checklist in Settings › Get Set Up.
+    - **All six fixes from the benchmark are now merged:**
+      - VoiceOver;
+      - idle agents ending after 90 seconds;
+      - Browser tab sleep;
+      - design polish with the streaming CPU fix;
+      - Trek's own agent recovering from empty replies;
+      - onboarding.
+    - **Release notes for 0.4.72 are drafted**, in the same style as the last ones:
+      `/private/tmp/claude-501/-Users-tobias-Developer-Trek/67093110-58f4-4e94-bca8-42870f2520ff/scratchpad/notes-0.4.72.md`
+
+    **Still to do**
+    - **Release 0.4.72:** CI and the live checks are running on main now. When they pass, I'll start the release workflow, which takes about 45 minutes, and won't push to main while it runs.
+    - **Your Trek updates itself after that.** A quick listen with VoiceOver on your own Trek would confirm the screen-reader work, which no one has heard speak yet.
+
+    **Found**
+    - **The real Claude Code install and sign-in was never run,** because it would have used your accounts. If `claude auth login` asks for a code to be pasted back, the panel stops and offers "Do it in a terminal".
+    - **The "low contrast" fault on the Get started button wasn't real.** Measured from the pixels, it was already 7.64:1, and it's 7.51:1 now. The change is its size: as wide as the card row and 44 px tall.
+    """
+}
