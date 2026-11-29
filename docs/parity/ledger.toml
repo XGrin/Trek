@@ -386,6 +386,17 @@ code = ["crates/trek-palette/src/lib.rs", "crates/trek-app/src/composer.rs", "cr
 tests = ["crates/trek-app/tests/flows.rs", "crates/trek-app/tests/readability.rs"]
 
 [[feature]]
+id = "streaming-frame-pacing"
+area = "App"
+what = "A running turn's frames are paced to one every 30 ms; scrolling or typing meanwhile draws at once"
+macos = "yes"
+windows = "yes"
+linux = "yes"
+live_skip = "A rate, not something on screen: `./bin/agent-cli perf stream` measures it (frames in 3 s, CPU), docs/PERFORMANCE.md, \"Streaming, measured again\"."
+code = ["vendor/gpui-pre/src/window.rs", "crates/trek-app/src/thread_view.rs"]
+tests = ["crates/trek-app/tests/flows.rs", "vendor/gpui-pre/src/window.rs"]
+
+[[feature]]
 id = "custom-shortcuts"
 area = "App"
 what = "Every keyboard shortcut can be changed or taken away in Settings › Keyboard Shortcuts (searchable), with conflicts shown and keys the system or text fields need refused; the menus, tooltips, the palette and plugins' commands show the user's keys, and only changes are saved"

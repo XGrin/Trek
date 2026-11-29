@@ -42,9 +42,9 @@ checkpoint run at 203. Launch times move most with load; memory and the process'
 | CPU while idle over 60 s, window behind others: no threads / 10 / 100 | 0.03 / 0.02 / 0.03 % of one core |
 | …context switches | 13 / 6 / 6 a second |
 | CPU while idle over 15–30 s, window on screen, 10 or 100 threads | 0.13 to 0.20 % of one core, 22 to 24 context switches a second |
-| Streaming a two-minute answer, 100 threads: CPU | 21 and 25 % of one core in two runs (28 and 28 % for the build before this work) |
+| Streaming a two-minute answer, 100 threads: CPU | 16 to 24 % of one core in three runs; 21 to 42 % before the frames were paced (see "Streaming, measured again") |
 | …RSS before, at its peak, a while after | 97, 160, 127 MB |
-| …each frame's work on the main thread, p50 / p95 | 1.7 / 2.3 ms, 57 frames a second |
+| …each frame's work on the main thread, p50 / p95 | 1.7 to 5.1 / 2.5 to 7.4 ms, 29 frames a second (57 unpaced) |
 | Opening a thread of 10,000 items: history loaded / first frame of it | 136 / 157 ms (83 / 107 ms in an earlier run) |
 | …RSS before opening it, open, after scrolling it | 139, 171, 183 MB |
 | …scrolling it, a frame's work p50 / p95 | 3.3 / 5.1 ms, 300 frames, none missed |
@@ -75,7 +75,10 @@ How each is taken:
 - **Streaming**: `mock:stream` for two minutes in the thread on screen, a token every 14 ms (about 70 a second, a fast
   model's pace). Frames are drawn as if the window were in front (`TREK_FORCE_ACTIVE`). CPU is over the stream; RSS
   peaks are from a sample every 5 seconds. A frame is timed from render to the end of paint (`crates/trek-perf`). Nearly
-  all of this CPU is drawing: with the window hidden, which draws nothing, the same stream costs 0.8 %.
+  all of this CPU is drawing: with the window hidden, which draws nothing, the same stream costs 0.8 %. It moves with
+  the machine's load more than anything here: the same build measured 21 % with nothing else running and 42 % beside
+  other builds, its frames taking 1.6 ms or 5 ms (the work landing on efficiency cores, at lower clocks). Compare builds
+  in pairs, run one after the other.
 - **Long thread**: 10,000 items, as turns of a prompt, a thought, a tool call with 30 lines of output, a markdown answer
   and an end. Scrolling is 100 px a frame for 300 frames, each timed to its paint.
 - **Checkpoint**: `crates/trek-core/examples/perf_checkpoint.rs` takes the same snapshot a turn does, five times. "This
@@ -121,8 +124,31 @@ step. A run where the window turned out not to be seen (another Space, a locked 
 build, so each "before" run was paired with an "after" one, and only pairs whose "before" ticked count.
 
 **Tried, and not kept**: applying a streamed answer's text 30 times a second instead of 60. Frames went from 57 to 45 a second
-(the working bar's own frames fill in), and CPU didn't move outside the spread between runs. Streaming's CPU in the table came out
-lower after this work than before (21 and 25 % against 28 and 28 %); nothing here was aimed at it, so it isn't claimed.
+(the working bar's own frames fill in), and CPU didn't move outside the spread between runs. What did work later is pacing every
+frame the turn brings, not the text alone ("Streaming, measured again", below).
+
+## Streaming, measured again
+
+A benchmark on 2026-11-27 measured streaming at 42 % of a core where the table had said 21 to 25 %. It wasn't a slower
+build: the commit those numbers came from (a7ab378f), built and run again on 2026-11-28, measured 18, 32 and 43 %,
+and the build of that day 21 to 44 %, at the same 57 frames a second. The spread is the machine's load (above). A
+profile of the stream put 93 % of the busy time on the main thread, nearly all of it drawing the window: the
+transcript's rows laid out again (60 % of a frame) and painted, with no one part of it standing out.
+
+So the fix is fewer frames, not cheaper ones. Text was applied up to 60 times a second, and the fade-in, the working
+bar and the transcript's own ticker each asked for frames between those, so nearly every tick of the display drew.
+Now a running turn asks its window to pace the frames it brings to one every 30 ms (`Window::pace_frames`, in
+`vendor/gpui-pre/src/window.rs`; `TURN_FRAME_PACE` in `crates/trek-app/src/thread_view.rs`): every second tick of a
+60 Hz display. Input in the last half second lifts it, so scrolling or typing while an answer streams is drawn at
+once, as before. The text reads the same: it arrives in words, not pixels.
+
+Pairs of runs, one build after the other, `./bin/agent-cli perf stream`:
+
+| Run | Load | Paced: CPU, frames in 3 s | Before: CPU, frames in 3 s |
+|---|---|---|---|
+| 1 | 25 / 19 | 23.4 %, 86 | 41.3 %, 172 |
+| 2 | 26 / 27 | 23.5 %, 86 | 41.8 %, 170 |
+| 3 | 21 / 9 | 15.8 %, 86 | 20.7 %, 172 |
 
 ## Memory over a session
 
