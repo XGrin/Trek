@@ -100,7 +100,7 @@ const ELLIPSIS: &str = "…";
 /// unused (one long id) is cut by character instead, two thirds before the "…".
 #[cfg(test)]
 pub fn middle_cut(text: &str, budget: f32, width: impl Fn(&str) -> f32) -> Option<String> {
-    middle_cut_avoiding(text, budget, &width, &|_| false)
+    middle_cut_avoiding(text, budget, &width, &|_| false, false)
 }
 
 /// [`middle_cut`], passing over a cut that `taken` says would read as another row's name.
@@ -109,6 +109,7 @@ fn middle_cut_avoiding(
     budget: f32,
     width: &impl Fn(&str) -> f32,
     taken: &dyn Fn(&str) -> bool,
+    tail_optional: bool,
 ) -> Option<String> {
     let text = text.trim();
     if width(text) <= budget {
@@ -118,11 +119,22 @@ fn middle_cut_avoiding(
     if room <= 0. {
         return Some(ELLIPSIS.to_string());
     }
-    // Each word's start and end.
+    // Words, and how a cut joins them: a name breaks at its spaces ("Gemini 3.1 Pro… Custom
+    // Tools"); an id with none at its separators, never inside a token
+    // ("hf.co/unsloth/Qwen3-Coder-30B…GGUF:Q4_K_M").
+    let spaced = text.contains(' ');
+    let breaks = |c: char| {
+        if spaced {
+            c == ' '
+        } else {
+            matches!(c, '/' | '-' | ':')
+        }
+    };
+    // Each word's start and end, its separator left out.
     let mut words: Vec<(usize, usize)> = vec![];
     let mut at = None;
     for (i, c) in text.char_indices() {
-        match (c == ' ', at) {
+        match (breaks(c), at) {
             (false, None) => at = Some(i),
             (true, Some(s)) => {
                 words.push((s, i));
@@ -134,10 +146,11 @@ fn middle_cut_avoiding(
     if let Some(s) = at {
         words.push((s, text.len()));
     }
+    let join = if spaced { " " } else { "" };
     let n = words.len();
     let mut best: Option<(f32, f32, String)> = None;
     for k in 1..n {
-        let front = text[..words[k - 1].1].trim_end_matches(['-', '(', ',', ':', '/']);
+        let front = text[..words[k - 1].1].trim_end_matches(['-', '(', ',', ':', '/', '_']);
         if front.is_empty() {
             continue;
         }
@@ -145,17 +158,28 @@ fn middle_cut_avoiding(
         if front_w > room {
             break;
         }
-        // The most words from the end that fit beside these, and never the whole name.
-        for m in (1..n - k).rev() {
-            let tail = &text[words[n - m].0..];
-            let kept = front_w + width(" ") + width(tail);
+        // The most words from the end that fit beside these, and never the whole name; none
+        // at all only where the end may go (a short slot: "Deep Research Max…").
+        let least = usize::from(!tail_optional);
+        for m in (least..n - k).rev() {
+            let tail = match m {
+                0 => "",
+                // A tag keeps its colon: "…:Q4_K_M".
+                _ if !spaced && text[..words[n - m].0].ends_with(':') => {
+                    &text[words[n - m].0 - 1..]
+                }
+                _ => &text[words[n - m].0..],
+            };
+            let gap = if m == 0 { "" } else { join };
+            let kept = front_w + width(gap) + width(tail);
             if kept <= room {
-                let cut = format!("{front}{ELLIPSIS} {tail}");
+                let cut = format!("{front}{ELLIPSIS}{gap}{tail}");
                 if taken(&cut) {
                     continue; // Fewer words from the end, then.
                 }
-                // The start a little ahead: it has the family and version ("Gemini 3.1 Pro").
-                let score = kept + front_w * 0.15;
+                // The start a little ahead: it has the family and version ("Gemini 3.1 Pro"); an
+                // id's more so, its middle being a model's size and its end a file's format.
+                let score = kept + front_w * if spaced { 0.15 } else { 0.5 };
                 if best.as_ref().is_none_or(|(s, ..)| score > *s) {
                     best = Some((score, kept, cut));
                 }
@@ -167,6 +191,12 @@ fn middle_cut_avoiding(
         Some((_, kept, cut)) if kept >= room * 0.6 => Some(cut),
         _ => Some(cut_by_chars(text, room, &width)),
     }
+}
+
+/// `text` fit to a short slot (`budget` wide), or `None` when it fits whole: as [`middle_cut`],
+/// but it may also end at a word ("Deep Research Max…"), where that keeps the most.
+pub fn short_cut(text: &str, budget: f32, width: impl Fn(&str) -> f32) -> Option<String> {
+    middle_cut_avoiding(text, budget, &width, &|_| false, true)
 }
 
 /// [`middle_cut`] for a list of rows, each name with its own room, where no row's cut may read
@@ -184,7 +214,7 @@ pub fn middle_cuts(rows: &[(&str, f32)], width: impl Fn(&str) -> f32) -> Vec<Opt
                 .enumerate()
                 .any(|(j, other)| j != i && *other == cut)
         };
-        cuts[i] = middle_cut_avoiding(name, *budget, &width, &taken);
+        cuts[i] = middle_cut_avoiding(name, *budget, &width, &taken, false);
     }
     // Two rows cut the same way (both lost the words that told them apart).
     let shown: Vec<String> = cuts
@@ -499,6 +529,39 @@ mod tests {
         assert!(mono(&cut) <= 140., "{cut}");
         assert!(cut.starts_with("deepseek"), "{cut}");
         assert!(cut.ends_with("mental"), "{cut}");
+    }
+
+    #[test]
+    fn an_id_is_cut_at_its_separators_not_inside_a_token() {
+        let id = "hf.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:Q4_K_M";
+        let cut = middle_cut(id, 40. * 7., mono).unwrap();
+        assert!(mono(&cut) <= 40. * 7., "{cut}");
+        assert!(
+            cut.ends_with("GGUF:Q4_K_M") || cut.ends_with(":Q4_K_M"),
+            "{cut}"
+        );
+        assert!(cut.contains("Qwen3-Coder-30B"), "{cut}");
+        // No token is broken: what's either side of the "…" is whole.
+        let (front, back) = cut.split_once('…').unwrap();
+        assert!(
+            id.contains(&format!("{front}-")) || id.contains(&format!("{front}/")),
+            "{cut}"
+        );
+        assert!(id.ends_with(back), "{cut}");
+        let tokens: Vec<&str> = id.split(['/', '-', ':']).collect();
+        let first_back = back
+            .trim_start_matches(':')
+            .split(['/', '-', ':'])
+            .next()
+            .unwrap();
+        assert!(tokens.contains(&first_back), "{cut}");
+    }
+
+    #[test]
+    fn a_short_slot_may_end_at_a_word() {
+        let cut = short_cut("Deep Research Max Preview (Apr-21-2026)", 20. * 7., mono).unwrap();
+        assert_eq!(cut, "Deep Research Max…");
+        assert_eq!(short_cut("Gemini 3.1 Pro", 20. * 7., mono), None);
     }
 
     #[test]

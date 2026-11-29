@@ -92,6 +92,25 @@ const MODEL_PANEL_W: f32 = 360.;
 const MODEL_ROW_CHROME: f32 = 39. + 8. + 18. + 8. + 12.;
 /// The tick on the chosen row, and its gap.
 const MODEL_ROW_TICK: f32 = 8. + 13.;
+/// What the model menu's "Model" row gives the model's name: its 260 px less the padding, the
+/// agent's icon, "Model" (about 38), the chevron and the gaps (measured on screen).
+const MODEL_VALUE_W: f32 = 144.;
+
+/// How wide `text` is in a menu row's font (the theme's, at body size), as the text system
+/// lays out each glyph: what a name is cut to fit by.
+fn row_text_width(cx: &App) -> impl Fn(&str) -> f32 + use<> {
+    let ts = cx.text_system().clone();
+    let font_id = ts.resolve_font(&font(cx.theme().font_family.clone()));
+    let size = px(text::BODY);
+    move |t: &str| {
+        t.chars()
+            .map(|c| {
+                ts.advance(font_id, size, c)
+                    .map_or(0., |a| f32::from(a.width))
+            })
+            .sum()
+    }
+}
 
 /// Which side of its pill the model menu opens on, and how tall its panels may be there.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -457,6 +476,13 @@ fn model_menu<H: PickerHost>(host: &mut H, fit: MenuFit, cx: &mut Context<H>) ->
     let muted = theme.muted_foreground;
     let sub = host.pickers_ref().sub;
 
+    // The model's name as its row in the list has it (no provider), fit to the slot by width:
+    // "Deep Research Max…", not "Deep Rese…".
+    let value = current
+        .as_deref()
+        .map(|c| model_names::row_name(&model_name(&models, c)).to_string())
+        .unwrap_or_default();
+    let value_cut = model_names::short_cut(&value, MODEL_VALUE_W, row_text_width(cx));
     let main = look::surface(cx)
         .w(px(260.))
         .when(fast_ok, |el| {
@@ -510,14 +536,15 @@ fn model_menu<H: PickerHost>(host: &mut H, fit: MenuFit, cx: &mut Context<H>) ->
                 .test_support()
                 .child(look::row_icon(ui::agent_glyph(&prefs.agent, cx)))
                 .child(div().flex_1().child("Model"))
+                // The whole name when the slot cuts it.
+                .when(value_cut.is_some(), |el| el.tip(value.clone()))
                 .child(
-                    // Its name as its row in the list has it, without the provider.
-                    div().text_color(muted).max_w(px(120.)).truncate().child(
-                        current
-                            .as_deref()
-                            .map(|c| model_names::row_name(&model_name(&models, c)).to_string())
-                            .unwrap_or_default(),
-                    ),
+                    div()
+                        .flex_none()
+                        .text_color(muted)
+                        .max_w(px(MODEL_VALUE_W))
+                        .truncate()
+                        .child(value_cut.clone().unwrap_or(value.clone())),
                 )
                 .child(Icon::new(IconName::ChevronRight).xsmall().text_color(muted))
                 .on_hover(cx.listener(|this: &mut H, hovered: &bool, window, cx| {
@@ -1043,19 +1070,7 @@ fn model_panel<H: PickerHost>(
             )
         })
         .collect();
-    let cuts = {
-        let ts = cx.text_system().clone();
-        let font_id = ts.resolve_font(&font(theme.font_family.clone()));
-        let size = px(text::BODY);
-        model_names::middle_cuts(&shown, |t: &str| {
-            t.chars()
-                .map(|c| {
-                    ts.advance(font_id, size, c)
-                        .map_or(0., |a| f32::from(a.width))
-                })
-                .sum()
-        })
-    };
+    let cuts = model_names::middle_cuts(&shown, row_text_width(cx));
     let shown: Vec<String> = shown.into_iter().map(|(n, _)| n.to_string()).collect();
     let keyed = host.pickers_ref().model_keyed;
     let model_scroll = host.pickers_ref().model_scroll.clone();
@@ -1070,8 +1085,8 @@ fn model_panel<H: PickerHost>(
                     // In the scrolling list, or the list shrinks it away.
                     .flex_none()
                     .px(px(9.))
-                    .pt(px(if i == 0 { 4. } else { 10. }))
-                    .pb(px(3.))
+                    .pt(px(if i == 0 { 6. } else { 14. }))
+                    .pb(px(2.))
                     .text_size(px(text::LABEL))
                     .text_color(theme.muted_foreground)
                     .truncate()
@@ -1087,27 +1102,28 @@ fn model_panel<H: PickerHost>(
         let agent2 = agent.clone();
         let whole = shown[i].clone();
         let cut = cuts[i].clone();
-        // The whole name beside a row the keyboard is on, as hovering it shows.
+        // The whole name over a row the keyboard is on, in place of the cut one (as a Mac's
+        // table shows a cell's whole text): the rows around it stay in view.
         let key_tip = (keyed && i == cursor && cut.is_some()).then(|| {
             div().absolute().top_0().left_0().child(
                 deferred(
                     anchored()
-                        .offset(point(px(14.), px(31.)))
+                        .offset(point(px(if fluent::WINDOWS { 3. } else { 0. }), px(1.)))
                         .snap_to_window_with_margin(px(8.))
                         .child(
-                            div()
+                            h_flex()
                                 .id("model-full-name")
                                 .test_support()
+                                .h(px(26.))
                                 .font_family(theme.font_family.clone())
                                 .bg(theme.popover)
                                 .text_color(theme.popover_foreground)
                                 .border_1()
                                 .border_color(theme.border)
                                 .shadow_lg()
-                                .rounded(theme.radius)
-                                .py(px(3.))
+                                .rounded(px(fluent::control(radius::BUTTON)))
                                 .px(px(8.))
-                                .text_size(px(text::LABEL))
+                                .text_size(px(text::BODY))
                                 .whitespace_nowrap()
                                 .child(whole.clone()),
                         ),
