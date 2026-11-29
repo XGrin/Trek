@@ -4687,19 +4687,28 @@ impl Render for Composer {
             Some(note) => reply_hint(self.cmd_enter, follow_up, note),
             None => delivery_hint(self.cmd_enter, follow_up, own_turn),
         };
-        let send = if let Some((glyph, words)) = awaiting {
-            // Not a button: what to answer is on the card, and ⌘. still stops the turn.
-            look::circle("awaiting")
+        let send = if let Some((glyph, label, words)) = awaiting {
+            // Not a button: a pill that names what the card above asks, so it doesn't read as a
+            // Send that's off. What to answer is on the card; ⌘. still stops the turn.
+            let amber = palette::needs_you(cx);
+            h_flex()
+                .id("awaiting")
                 .test_support()
+                .flex_none()
+                .h(px(look::CONTROL))
+                .pl(px(9.))
+                .pr(px(12.))
+                .gap(px(6.))
+                .rounded_pill()
                 .role(Role::Label)
                 .aria_value(words)
                 .tip(crate::keys::localize(&format!("{words} · ⌘. stops the turn")).into_owned())
-                .bg(palette::needs_you(cx).opacity(0.16))
-                .child(
-                    Icon::new(glyph)
-                        .size(px(look::ICON))
-                        .text_color(palette::needs_you(cx)),
-                )
+                .bg(amber.opacity(0.14))
+                .text_size(to_rems(text::META))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(amber)
+                .child(Icon::new(glyph).size(px(look::ICON)).text_color(amber))
+                .child(label)
                 .into_any_element()
         } else if running {
             // Neutral: ember is for "go", amber and red for what needs the user or failed.
@@ -5811,16 +5820,26 @@ fn dark_chip(
         .into_any_element()
 }
 
-/// The composer's button while a turn waits on the user: a glyph for what it waits for, and the
-/// words a screen reader and the tooltip give.
-fn awaiting_glyph(prompt: Option<&trek_agents::Prompt>) -> (crate::assets::Lucide, &'static str) {
+/// What the composer shows in place of Stop while a turn waits on the user: a glyph and a word
+/// for what it waits for, and the words a screen reader and the tooltip give.
+fn awaiting_glyph(
+    prompt: Option<&trek_agents::Prompt>,
+) -> (crate::assets::Lucide, &'static str, &'static str) {
     use crate::assets::Lucide;
     match prompt {
-        Some(trek_agents::Prompt::Plan(_)) => (Lucide::ListChecks, "Waiting for you to approve the plan"),
-        Some(trek_agents::Prompt::Questions(_)) => {
-            (Lucide::MessageCircleQuestionMark, "Waiting for your answer")
+        Some(trek_agents::Prompt::Plan(_)) => (
+            Lucide::ListChecks,
+            "Plan to review",
+            "Waiting for you to approve the plan",
+        ),
+        Some(trek_agents::Prompt::Questions(_)) => (
+            Lucide::MessageCircleQuestionMark,
+            "Question for you",
+            "Waiting for your answer",
+        ),
+        Some(trek_agents::Prompt::Secret { .. }) => {
+            (Lucide::Key, "Secret asked for", "Waiting for a secret")
         }
-        Some(trek_agents::Prompt::Secret { .. }) => (Lucide::Key, "Waiting for a secret"),
-        None => (Lucide::Hand, "Waiting for your approval"),
+        None => (Lucide::Hand, "Needs your yes", "Waiting for your approval"),
     }
 }

@@ -479,6 +479,34 @@ fn the_working_bar_follows_the_thread_on_screen() {
 }
 
 #[test]
+fn a_running_turn_paces_its_frames() {
+    run(async |cx| {
+        let trek = open(cx);
+        let id = trek.send(cx, "mock:long 30s");
+        let tid = id.clone();
+        trek.wait(cx, "the build to start", |ws| {
+            ws.live[&tid]
+                .items
+                .iter()
+                .any(|i| matches!(i, Item::Tool { .. }))
+        })
+        .await;
+        trek.render(cx);
+        // What the turn brings is drawn at most every 30 ms; input still draws at once (GPUI).
+        assert_eq!(
+            trek.window(cx, |window, _| window.frame_pace()),
+            Some(trek_app::thread_view::TURN_FRAME_PACE)
+        );
+        trek.update(cx, |ws, cx| ws.interrupt(&id, cx));
+        trek.wait_done(cx, &id, RunState::Idle).await;
+        // The pace lapses a quarter second after the last frame that asked for it.
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        trek.render(cx);
+        assert_eq!(trek.window(cx, |window, _| window.frame_pace()), None);
+    });
+}
+
+#[test]
 fn thread_windows_have_their_own_working_bar() {
     run(async |cx| {
         let trek = open(cx);

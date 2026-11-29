@@ -1052,8 +1052,9 @@ impl Sidebar {
         let tip = self.runs_tip(t, &kids, &background, cx);
         let (mark, words) = self.status(t, cx);
         // Regular weight, as every title in the sidebar: only one the user hasn't read is heavier.
-        let unread = t.is_unseen()
-            && !matches!(&self.workspace.read(cx).route, Route::Thread(open) if *open == t.id);
+        let unread = mark == Mark::Unread
+            || (t.is_unseen()
+                && !matches!(&self.workspace.read(cx).route, Route::Thread(open) if *open == t.id));
         let id = t.id.clone();
         let shown_title = if look::is_study(t, &self.study_dir) {
             look::study_title(&t.title).0.to_string()

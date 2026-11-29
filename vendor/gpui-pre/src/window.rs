@@ -339,6 +339,13 @@ thread_local! {
     static CURRENT_ELEMENT_ARENA: Cell<Option<*const RefCell<Arena>>> = const { Cell::new(None) };
 }
 
+/// Trek: how recently input must have changed something for frames to go unpaced
+/// (`Window::pace_frames`).
+const PACING_INPUT_GRACE: Duration = Duration::from_millis(500);
+/// Trek: how long one `Window::pace_frames` holds: a view that drew paced frames a moment ago and
+/// isn't drawn again (cached, its frames another view's) still wants the pace.
+const PACING_HOLDS: Duration = Duration::from_millis(250);
+
 /// Whether a window draw is currently in progress on this thread.
 ///
 /// This holds exactly while an `ElementArenaScope` is active: nested scopes
@@ -1255,6 +1262,9 @@ pub struct Window {
     /// Tracks recent input event timestamps to determine if input is arriving at a high rate.
     /// Used to selectively enable VRR optimization only when input rate exceeds 60fps.
     pub(crate) input_rate_tracker: Rc<RefCell<InputRateTracker>>,
+    /// Trek: the longest a frame no input asked for may be held back, and when a view last asked
+    /// (`pace_frames`); none asked lately draws each as it's due.
+    frame_pacing: Rc<Cell<Option<(Duration, Instant)>>>,
     #[cfg(feature = "profiler")]
     window_profiler: profiler::WindowProfiler,
     last_input_modality: InputModality,
@@ -1298,6 +1308,8 @@ struct ModifierState {
 #[derive(Clone, Debug)]
 pub(crate) struct InputRateTracker {
     timestamps: Vec<Instant>,
+    /// Trek: the last input that changed something, for `Window::pace_frames`.
+    last: Option<Instant>,
     window: Duration,
     inputs_per_second: u32,
     sustain_until: Instant,
@@ -1308,6 +1320,7 @@ impl Default for InputRateTracker {
     fn default() -> Self {
         Self {
             timestamps: Vec::new(),
+            last: None,
             window: Duration::from_millis(100),
             inputs_per_second: 60,
             sustain_until: Instant::now(),
@@ -1319,6 +1332,7 @@ impl Default for InputRateTracker {
 impl InputRateTracker {
     pub fn record_input(&mut self) {
         let now = Instant::now();
+        self.last = Some(now);
         self.timestamps.push(now);
         self.prune_old_timestamps(now);
 
@@ -1330,6 +1344,11 @@ impl InputRateTracker {
 
     pub fn is_high_rate(&self) -> bool {
         Instant::now() < self.sustain_until
+    }
+
+    /// Trek: whether input changed something within `grace` of now.
+    pub fn input_within(&self, grace: Duration) -> bool {
+        self.last.is_some_and(|at| at.elapsed() < grace)
     }
 
     fn prune_old_timestamps(&mut self, now: Instant) {
@@ -1638,6 +1657,7 @@ impl Window {
         let next_frame_callbacks: Rc<RefCell<Vec<FrameCallback>>> = Default::default();
         let input_rate_tracker = Rc::new(RefCell::new(InputRateTracker::default()));
         let last_frame_time = Rc::new(Cell::new(None));
+        let frame_pacing: Rc<Cell<Option<(Duration, Instant)>>> = Rc::new(Cell::new(None));
 
         platform_window
             .request_decorations(window_decorations.unwrap_or(WindowDecorations::Server));
@@ -1750,6 +1770,7 @@ impl Window {
             let needs_present = needs_present.clone();
             let next_frame_callbacks = next_frame_callbacks.clone();
             let input_rate_tracker = input_rate_tracker.clone();
+            let frame_pacing = frame_pacing.clone();
             let mut deferred_force_render = false;
             move |request_frame_options| {
                 #[cfg(feature = "profiler")]
@@ -1798,6 +1819,21 @@ impl Window {
                     Some(Duration::from_micros(16667))
                 } else {
                     None
+                };
+                // Trek: frames only the window's own changes ask for (text streaming in, a
+                // ticker) at the pace its views asked for, unless input changed something
+                // lately: a scroll or a key is drawn at once, at the display's rate.
+                let paced = frame_pacing
+                    .get()
+                    .filter(|(_, asked)| asked.elapsed() < PACING_HOLDS)
+                    .map(|(every, _)| every)
+                    .filter(|_| {
+                        !request_frame_options.require_presentation
+                            && !input_rate_tracker.borrow().input_within(PACING_INPUT_GRACE)
+                    });
+                let min_frame_interval = match (min_frame_interval, paced) {
+                    (Some(a), Some(b)) => Some(a.max(b)),
+                    (a, b) => a.or(b),
                 };
 
                 let now = Instant::now();
@@ -2123,6 +2159,7 @@ impl Window {
             hovered,
             needs_present,
             input_rate_tracker,
+            frame_pacing,
             #[cfg(feature = "profiler")]
             window_profiler: profiler::WindowProfiler::new(handle.window_id())?,
             last_input_modality: InputModality::Mouse,
@@ -3445,6 +3482,28 @@ impl Window {
     /// Produces a new frame and assigns it to `rendered_frame`. To actually show
     /// the contents of the new [`Scene`], use [`Self::present`].
     #[profiling::function]
+    /// Trek: ask, while drawing, that the frames this window's own changes bring (not input's)
+    /// come at most every `every` for the next quarter second: a view that redraws for something
+    /// steady and fast, like text streaming in, spends half the frames at 30 a second and reads
+    /// the same. Input within the last half second draws at once, as ever. Asked again in each
+    /// frame it holds; the shortest asked within that time wins.
+    pub fn pace_frames(&self, every: Duration) {
+        let now = Instant::now();
+        let every = match self.frame_pacing.get() {
+            Some((was, at)) if at.elapsed() < PACING_HOLDS => was.min(every),
+            _ => every,
+        };
+        self.frame_pacing.set(Some((every, now)));
+    }
+
+    /// Trek: the pace frames are held to now (`pace_frames`), whether or not input lifts it.
+    pub fn frame_pace(&self) -> Option<Duration> {
+        self.frame_pacing
+            .get()
+            .filter(|(_, asked)| asked.elapsed() < PACING_HOLDS)
+            .map(|(every, _)| every)
+    }
+
     pub fn draw(&mut self, cx: &mut App) -> ArenaClearNeeded {
         // Drain every draw in profiler builds so a previous frame's
         // first-invalidation timestamp can't be attributed to this one.
@@ -7991,6 +8050,17 @@ mod tests {
     /// Visibility transitions reach observers exactly once each, with the new
     /// state already stored on the window, and never wake the platform for a
     /// frame: the platform requests one itself when it resumes presenting.
+
+    #[test]
+    fn input_lifts_frame_pacing_for_a_moment() {
+        let mut tracker = super::InputRateTracker::default();
+        assert!(!tracker.input_within(Duration::from_millis(500)));
+        tracker.record_input();
+        assert!(tracker.input_within(Duration::from_millis(500)));
+        std::thread::sleep(Duration::from_millis(20));
+        assert!(!tracker.input_within(Duration::from_millis(10)));
+    }
+
     #[gpui::test]
     fn test_window_visibility(cx: &mut TestAppContext) {
         use crate::WindowVisibility;

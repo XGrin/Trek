@@ -5608,6 +5608,12 @@ impl Render for ThreadView {
             verify_probe: t.and_then(|t| ws.verify_probe(t)),
             streaming,
         };
+        // While the turn runs (text streaming in, the bar's hiker, tool rows), the window draws
+        // what it brings at most 33 times a second: half the frames of a 60 Hz display, the
+        // same words on screen. Scrolling or typing meanwhile draws at once (`pace_frames`).
+        if at.busy {
+            window.pace_frames(TURN_FRAME_PACE);
+        }
         let flash = self.flash;
         let jump = self.jump_to_latest(window, cx);
         let announcer = self.turn_announcer(&at);
@@ -5663,6 +5669,11 @@ impl Render for ThreadView {
             .children(footer)
     }
 }
+
+/// The longest a frame the running turn brings waits (`Window::pace_frames`): every second tick
+/// of a 60 Hz display, every fourth of a 120 Hz one (a hair under their 33.3 ms, so a tick's
+/// jitter doesn't push the frame to the tick after).
+pub const TURN_FRAME_PACE: std::time::Duration = std::time::Duration::from_millis(30);
 
 /// Between the transcript's last row and a card lifted up under it.
 const CARD_GAP: f32 = 12.;
