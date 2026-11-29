@@ -203,6 +203,7 @@ unclaimed = [
 "crates/trek-mcp/src/util.rs" = 7
 "crates/trek-mcp/src/video.rs" = 14
 "crates/trek-mentions/src/lib.rs" = 1
+"crates/trek-palette/src/lib.rs" = 2
 "crates/trek-passkeys/src/keys.rs" = 3
 "crates/trek-passkeys/src/lib.rs" = 1
 "crates/trek-passkeys/src/store.rs" = 2

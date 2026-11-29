@@ -479,6 +479,34 @@ fn the_working_bar_follows_the_thread_on_screen() {
 }
 
 #[test]
+fn a_running_turn_paces_its_frames() {
+    run(async |cx| {
+        let trek = open(cx);
+        let id = trek.send(cx, "mock:long 30s");
+        let tid = id.clone();
+        trek.wait(cx, "the build to start", |ws| {
+            ws.live[&tid]
+                .items
+                .iter()
+                .any(|i| matches!(i, Item::Tool { .. }))
+        })
+        .await;
+        trek.render(cx);
+        // What the turn brings is drawn at most every 30 ms; input still draws at once (GPUI).
+        assert_eq!(
+            trek.window(cx, |window, _| window.frame_pace()),
+            Some(trek_app::thread_view::TURN_FRAME_PACE)
+        );
+        trek.update(cx, |ws, cx| ws.interrupt(&id, cx));
+        trek.wait_done(cx, &id, RunState::Idle).await;
+        // The pace lapses a quarter second after the last frame that asked for it.
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        trek.render(cx);
+        assert_eq!(trek.window(cx, |window, _| window.frame_pace()), None);
+    });
+}
+
+#[test]
 fn thread_windows_have_their_own_working_bar() {
     run(async |cx| {
         let trek = open(cx);
@@ -926,7 +954,11 @@ fn plans_can_be_sent_back_or_approved() {
         assert!(trek.read(cx, |ws, _| ws.draft_prefs.plan));
         let id = trek.send(cx, "add auth");
         trek.wait_needs_you(cx, &id).await;
+        trek.render(cx);
         assert!(trek.visible(cx, "plan-approve"));
+        // Waiting on the user is what the composer's button says, not Stop; the tab says so too.
+        assert!(trek.visible(cx, "awaiting") && !trek.visible(cx, "stop"));
+        assert!(trek.visible(cx, format!("tab-glyph-{id}")));
         trek.click(cx, "plan-revise");
         trek.wait_done(cx, &id, RunState::Idle).await;
         assert!(trek.answers(cx, &id).contains("keep refining the plan"));
@@ -936,6 +968,8 @@ fn plans_can_be_sent_back_or_approved() {
         trek.wait_needs_you(cx, &id).await;
         trek.click(cx, "plan-approve");
         trek.wait_done(cx, &id, RunState::Idle).await;
+        trek.render(cx);
+        assert!(!trek.visible(cx, "awaiting"), "answered: nothing waits");
         assert!(trek.answers(cx, &id).contains("Implemented the plan"));
         assert!(
             !trek.read(cx, |ws, _| ws.live[&id].plan),

@@ -315,7 +315,8 @@ pub fn plan(
     cx: &App,
 ) -> AnyElement {
     let theme = cx.theme();
-    let indigo = palette::indigo(cx);
+    // Neutral, as the thread's plan card: the one colour on it is "Approve and start".
+    let indigo = theme.muted_foreground;
     let (ws2, id2, rid2) = (ws.clone(), thread.to_string(), request_id.to_string());
     let (ws3, id3, rid3) = (ws.clone(), thread.to_string(), request_id.to_string());
     frame("ai-plan", indigo, cx)

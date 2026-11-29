@@ -374,6 +374,29 @@ code = ["crates/trek-app/src/keys.rs"]
 tests = ["crates/trek-app/tests/keys.rs", "crates/trek-app/tests/tabs.rs", "crates/trek-app/tests/editor_polish.rs"]
 
 [[feature]]
+id = "waiting-on-you-shown"
+area = "Composer"
+what = "A turn waiting on the user says so everywhere: the card under the conversation, the composer's button in its place of Stop, the tab's glyph; one accent besides the states' colours"
+macos = "yes"
+windows = "yes"
+linux = "yes"
+live = ["route project:{project}", "send Make a plan for session auth on every route", "wait plan 20000", "wait 800", "count awaiting 1", "count stop 0", "count plan-approve 1", "count tab-glyph-* 1+", "deny", "wait idle 30000", "count awaiting 0"]
+how = { macos = "The one accent is ember: send, Approve and the working beacon.", windows = "The one accent is Fluent blue (`palette::send`), as Windows' own controls; ember stays the working beacon.", linux = "As on a Mac." }
+code = ["crates/trek-palette/src/lib.rs", "crates/trek-app/src/composer.rs", "crates/trek-app/src/tabs.rs", "crates/trek-app/src/thread_view.rs", "crates/trek-app/src/working_bar.rs"]
+tests = ["crates/trek-app/tests/flows.rs", "crates/trek-app/tests/readability.rs"]
+
+[[feature]]
+id = "streaming-frame-pacing"
+area = "App"
+what = "A running turn's frames are paced to one every 30 ms; scrolling or typing meanwhile draws at once"
+macos = "yes"
+windows = "yes"
+linux = "yes"
+live_skip = "A rate, not something on screen: `./bin/agent-cli perf stream` measures it (frames in 3 s, CPU), docs/PERFORMANCE.md, \"Streaming, measured again\"."
+code = ["vendor/gpui-pre/src/window.rs", "crates/trek-app/src/thread_view.rs"]
+tests = ["crates/trek-app/tests/flows.rs", "vendor/gpui-pre/src/window.rs"]
+
+[[feature]]
 id = "custom-shortcuts"
 area = "App"
 what = "Every keyboard shortcut can be changed or taken away in Settings › Keyboard Shortcuts (searchable), with conflicts shown and keys the system or text fields need refused; the menus, tooltips, the palette and plugins' commands show the user's keys, and only changes are saved"

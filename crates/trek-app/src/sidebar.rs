@@ -1051,7 +1051,10 @@ impl Sidebar {
         let (kids, background) = self.at_work(t, cx);
         let tip = self.runs_tip(t, &kids, &background, cx);
         let (mark, words) = self.status(t, cx);
-        let listed = self.why.contains_key(&t.id);
+        // Regular weight, as every title in the sidebar: only one the user hasn't read is heavier.
+        let unread = mark == Mark::Unread
+            || (t.is_unseen()
+                && !matches!(&self.workspace.read(cx).route, Route::Thread(open) if *open == t.id));
         let id = t.id.clone();
         let shown_title = if look::is_study(t, &self.study_dir) {
             look::study_title(&t.title).0.to_string()
@@ -1066,7 +1069,7 @@ impl Sidebar {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .when(listed, |el| el.font_weight(FontWeight::SEMIBOLD))
+                    .when(unread, |el| el.font_weight(FontWeight::MEDIUM))
                     .child(ui::title_text(
                         SharedString::from(format!("inbox-title-{}", t.id)),
                         &shown_title,
@@ -1078,7 +1081,7 @@ impl Sidebar {
             .child(look::trailing(
                 Some(format!("inbox-time-{}", t.id)),
                 time::relative(t.updated_at),
-                theme.muted_foreground,
+                look::secondary(cx),
             ));
         // Why it's here, then where it's from. The project gives way first, down to a few letters
         // ("· FMCET M…"): why is what the row is for.
@@ -1095,7 +1098,7 @@ impl Sidebar {
                     .when(says_why, |el| el.min_w(px(PROJECT_MIN)).flex_shrink(100.))
                     .when(!says_why, |el| el.min_w_0())
                     .truncate()
-                    .text_color(theme.muted_foreground)
+                    .text_color(look::secondary(cx))
                     .child(if says_why {
                         format!("· {project}")
                     } else {
@@ -1362,7 +1365,7 @@ impl Sidebar {
             _ => look::trailing(
                 Some(format!("live-line-time-{}", t.id)),
                 time::relative(t.updated_at),
-                theme.muted_foreground,
+                look::secondary(cx),
             ),
         };
         let strong = selected || unseen || busy;
@@ -1544,10 +1547,9 @@ impl Sidebar {
                                     .min_w_0()
                                     .truncate()
                                     .text_size(px(look::TITLE_SIZE))
-                                    .when(!settled, |el| {
-                                        el.font_weight(FontWeight::MEDIUM)
-                                            .text_color(theme.foreground)
-                                    })
+                                    // Regular, as the threads under it: the badge and full
+                                    // strength set it apart, weight is kept for unread.
+                                    .when(!settled, |el| el.text_color(theme.foreground))
                                     .when(settled, |el| el.text_color(theme.muted_foreground))
                                     .child(name.clone()),
                             )

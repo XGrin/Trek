@@ -63,6 +63,100 @@ impl Render for DraggedTab {
     }
 }
 
+/// What a tab's thread is, for its glyph when nothing needs saying about its state.
+#[derive(Clone)]
+enum Kind {
+    /// It waits on the user: for a plan's go-ahead, an answer, a secret or a yes.
+    Asking(Option<AskKind>),
+    /// A Study session.
+    Study,
+    /// A sub-agent's thread, run for another.
+    SubAgent,
+    /// A thread in its own worktree.
+    Worktree,
+    /// Any other thread: its agent.
+    Agent(trek_core::AgentId),
+}
+
+#[derive(Clone, Copy)]
+enum AskKind {
+    Plan,
+    Questions,
+    Secret,
+}
+
+impl Kind {
+    fn of(ws: &Workspace, t: &trek_core::store::Thread, study: &std::path::Path) -> Kind {
+        if let Some(p) = ws.live.get(&t.id).and_then(|l| l.permissions.first()) {
+            return Kind::Asking(p.prompt.as_ref().map(|p| match p {
+                trek_agents::Prompt::Plan(_) => AskKind::Plan,
+                trek_agents::Prompt::Questions(_) => AskKind::Questions,
+                trek_agents::Prompt::Secret { .. } => AskKind::Secret,
+            }));
+        }
+        if crate::sidebar::look::is_study(t, study) {
+            Kind::Study
+        } else if t.parent_id.is_some() {
+            Kind::SubAgent
+        } else if t.worktree.is_some() {
+            Kind::Worktree
+        } else {
+            Kind::Agent(t.agent.clone())
+        }
+    }
+}
+
+/// A tab's glyph and the word a screen reader gives it: what its thread waits on, the loader
+/// while it works, a mark when it failed or finished unread (in the sidebar's colours), else
+/// what kind of thread it is. One glyph says it, so tabs differ by what they hold rather than
+/// all showing the same agent's logo with a dot beside it.
+fn glyph(
+    kind: &Kind,
+    state: RunState,
+    sub_asking: bool,
+    unread: bool,
+    cx: &App,
+) -> (AnyElement, &'static str) {
+    use crate::assets::Lucide;
+    let theme = cx.theme();
+    let icon = |icon: Lucide, color: Hsla| {
+        Icon::new(icon)
+            .size(px(13.))
+            .text_color(color)
+            .into_any_element()
+    };
+    let amber = palette::needs_you(cx);
+    match (kind, state) {
+        (Kind::Asking(Some(AskKind::Plan)), _) => {
+            (icon(Lucide::ListChecks, amber), "Plan to review")
+        }
+        (Kind::Asking(Some(AskKind::Questions)), _) => (
+            icon(Lucide::MessageCircleQuestionMark, amber),
+            "Question for you",
+        ),
+        (Kind::Asking(Some(AskKind::Secret)), _) => (icon(Lucide::Key, amber), "Secret asked for"),
+        (Kind::Asking(None), _) => (icon(Lucide::Hand, amber), "Waiting for approval"),
+        (_, RunState::Idle) if sub_asking => (icon(Lucide::Hand, amber), "A sub-agent is asking"),
+        // Still: a turning loader would redraw the whole window every frame.
+        (_, RunState::Working) => (icon(Lucide::LoaderCircle, palette::working(cx)), "Working"),
+        (_, RunState::NeedsYou) => (icon(Lucide::Hand, amber), "Needs you"),
+        (_, RunState::Failed) => (icon(Lucide::CircleX, palette::failed(cx)), "Failed"),
+        (_, RunState::Idle) if unread => {
+            (icon(Lucide::CircleCheck, palette::emerald(cx)), "Finished")
+        }
+        (Kind::Study, _) => (icon(Lucide::GraduationCap, theme.muted_foreground), "Study"),
+        (Kind::SubAgent, _) => (
+            icon(Lucide::CornerDownRight, theme.muted_foreground),
+            "Sub-agent",
+        ),
+        (Kind::Worktree, _) => (icon(Lucide::GitBranch, theme.muted_foreground), "Worktree"),
+        (Kind::Agent(agent), _) => (
+            crate::ui::agent_logo(agent, px(13.), cx).into_any_element(),
+            "Thread",
+        ),
+    }
+}
+
 /// The strip for the main window, or `None` where there's none (off threads and drafts, or a
 /// draft with no tabs open in its project).
 pub fn strip(workspace: &Entity<Workspace>, glass: bool, cx: &App) -> Option<AnyElement> {
@@ -92,21 +186,15 @@ pub fn strip(workspace: &Entity<Workspace>, glass: bool, cx: &App) -> Option<Any
     let theme = cx.theme().clone();
     let needs = ws.waiting_on_sub_agents();
     let sub_needs: Vec<bool> = tabs.iter().map(|t| needs.contains(&t.id)).collect();
-    let items: Vec<(
-        String,
-        SharedString,
-        trek_core::AgentId,
-        RunState,
-        bool,
-        bool,
-    )> = tabs
+    let study = trek_core::study::dir();
+    let items: Vec<(String, SharedString, Kind, RunState, bool, bool)> = tabs
         .iter()
         .zip(sub_needs)
         .map(|(t, sub)| {
             (
                 t.id.clone(),
                 SharedString::from(t.title.clone()),
-                t.agent.clone(),
+                Kind::of(ws, t, &study),
                 t.run_state,
                 t.is_unseen(),
                 sub,
@@ -147,16 +235,9 @@ pub fn strip(workspace: &Entity<Workspace>, glass: bool, cx: &App) -> Option<Any
         .gap(px(2.))
         .overflow_x_scroll()
         .track_scroll(&scroll);
-    for (ix, (id, title, agent, state, unseen, sub)) in items.into_iter().enumerate() {
+    for (ix, (id, title, kind, state, unseen, sub)) in items.into_iter().enumerate() {
         let active = front.as_deref() == Some(id.as_str());
-        // The same colour per state as the sidebar and the IDE.
-        let dot = match state {
-            RunState::Idle if sub => Some(palette::needs_you(cx)),
-            RunState::Idle if unseen && !active => Some(palette::emerald(cx)),
-            // The loader in place of the logo says it.
-            RunState::Working => None,
-            state => palette::run_state(state, cx),
-        };
+        let glyph = glyph(&kind, state, sub, unseen && !active, cx);
         let (ws_open, ws_close, ws_drop) =
             (workspace.clone(), workspace.clone(), workspace.clone());
         let (open_id, close_id, drop_to) = (id.clone(), id.clone(), ix);
@@ -199,20 +280,16 @@ pub fn strip(workspace: &Entity<Workspace>, glass: bool, cx: &App) -> Option<Any
                         .text_color(theme.foreground)
                 })
             })
-            // A tab at work shows the loader its sidebar row does (still: a turning one would
-            // redraw the whole window every frame); otherwise its agent's logo.
-            .child(if state == RunState::Working {
-                Icon::new(crate::assets::Lucide::LoaderCircle)
-                    .size(px(13.))
-                    .text_color(palette::working(cx))
-                    .into_any_element()
-            } else {
-                crate::ui::agent_logo(&agent, px(13.), cx).into_any_element()
-            })
+            .child(
+                div()
+                    .id(SharedString::from(format!("tab-glyph-{id}")))
+                    .test_support()
+                    .flex_none()
+                    .role(Role::Label)
+                    .aria_value(glyph.1)
+                    .child(glyph.0),
+            )
             .child(div().flex_1().min_w_0().truncate().child(title))
-            .when_some(dot, |el, c| {
-                el.child(div().flex_none().size(px(6.)).rounded_full().bg(c))
-            })
             .child(
                 div()
                     .id(SharedString::from(format!("tab-close-{id}")))
