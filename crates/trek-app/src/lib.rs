@@ -66,6 +66,7 @@ pub mod remote;
 pub mod root;
 pub use trek_screenclip as screenclip;
 pub mod settings_view;
+pub mod setup;
 pub mod share;
 pub use trek_shortcuts as shortcuts;
 #[cfg(feature = "shots")]

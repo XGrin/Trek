@@ -4714,6 +4714,50 @@ fn run(ws: &Entity<Workspace>, verb: &str, arg: &str, cx: &mut App) -> anyhow::R
             // Onboarding from a step (`onboarding agents`), or with what a set-up Mac would show
             // (`onboarding demo`: agents signed in on plans, a model server, some permissions on).
             ("onboarding", "demo") => onboarding_demo(ws, cx),
+            // The new-thread screen with no agent ready (`no-agent`), its install and sign-in
+            // failed (`failed`), or as it is (`off`). Connect in the isolated app rehearses the
+            // stages and runs nothing.
+            ("setup-demo", mode) => {
+                ws.no_agent_demo = mode != "off";
+                ws.connect = match mode {
+                    "no-agent" | "off" => None,
+                    "failed" => Some(crate::setup::Connect {
+                        agent: trek_core::AgentId::ClaudeCode,
+                        stage: crate::setup::Stage::Failed(
+                            "The install stopped: it exited with code 1".into(),
+                        ),
+                        line: String::new(),
+                        url: None,
+                    }),
+                    other => anyhow::bail!("setup-demo {other}: no-agent|failed|off"),
+                };
+                if mode != "off" {
+                    ws.new_thread(cx);
+                }
+                cx.notify();
+            }
+            // A feature's permissions asked for in context, as its first use asks
+            // (`ask computer-use|dictation|banners|protected-folder`; `ask off` puts it away).
+            // `ask off` also gives back what the permissions really are.
+            ("ask", "off") => {
+                if let Some(feature) = ws.permission_ask.clone() {
+                    for p in feature.needs() {
+                        crate::permissions::demo_clear(*p);
+                    }
+                }
+                ws.dismiss_permission_ask(cx)
+            }
+            ("ask", key) => {
+                let Some(feature) = crate::setup::Feature::from_key(key) else {
+                    anyhow::bail!("ask: computer-use|dictation|banners|protected-folder|off");
+                };
+                // As a Mac that hasn't allowed them yet: this unbundled process can't ask for
+                // some of them at all.
+                for p in feature.needs() {
+                    crate::permissions::demo_set(*p, crate::permissions::Status::NotYet);
+                }
+                ws.ask_for(feature, false, cx);
+            }
             // The Agents step with Node.js missing for Pi's npm install, being installed by Trek,
             // or failed to install (`node-missing`, `node-installing`, `node-failed`).
             ("onboarding", node) if node.starts_with("node-") => {

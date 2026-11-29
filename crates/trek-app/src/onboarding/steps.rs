@@ -424,7 +424,7 @@ impl Onboarding {
                             .text_size(px(text::TITLE))
                             .line_height(relative(1.55))
                             .text_color(theme.muted_foreground)
-                            .child("Every coding agent you use, in one place. Setup takes a couple of minutes, and every step can wait."),
+                            .child("Every coding agent you use, in one place. Start with the one you're signed in to; the rest of setup waits in Settings."),
                     ),
             )
             .child(
@@ -437,24 +437,32 @@ impl Onboarding {
                     .child(point(Icon::new(crate::assets::Lucide::Laptop), &format!("Kept on {this}"), "Threads, keys and settings stay here. Nothing goes through Trek's servers."))
                     .child(point(Icon::new(crate::assets::Lucide::ShieldCheck), "You decide", "How much an agent may do on its own, per thread.")),
             )
+            // The one thing to do: as wide as the cards above it, on the theme's primary fill
+            // under its own ink (4.5:1 or more in every theme, `themes` tests). It goes straight
+            // to a thread; the steps are there for whoever wants them first.
             .child(
                 rise(v_flex(), span(t, 0.7, 1.))
-                    .pt(px(32.))
-                    .items_center()
-                    .gap(px(8.))
+                    .w(px(COLUMN))
+                    .pt(px(28.))
+                    .gap(px(6.))
                     .child(
                         Button::new("ob-start")
                             .primary()
                             .large()
+                            .w_full()
+                            .h(px(44.))
                             .label("Get started")
-                            .on_click(cx.listener(|this, _, _, cx| this.advance(cx))),
+                            .on_click(cx.listener(|this, _, _, cx| this.finish(cx))),
                     )
                     .child(
-                        Button::new("ob-skip-all")
-                            .ghost()
-                            .small()
-                            .label("Skip setup")
-                            .on_click(cx.listener(|this, _, _, cx| this.finish(cx))),
+                        h_flex().w_full().justify_center().child(
+                            Button::new("ob-setup-first")
+                                .ghost()
+                                .small()
+                                .label("Set up first")
+                                .tooltip("Theme, agents, keys, local models, approvals and phone, one step at a time")
+                                .on_click(cx.listener(|this, _, _, cx| this.advance(cx))),
+                        ),
                     ),
             )
             .into_any_element()

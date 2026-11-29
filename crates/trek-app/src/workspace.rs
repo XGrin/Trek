@@ -17,6 +17,7 @@ mod orchestrate;
 pub mod permission_requests;
 pub mod phone_use;
 pub mod pr_checks;
+mod setup;
 mod sign_in;
 mod tabs;
 mod transcript_log;
@@ -140,6 +141,8 @@ impl Scope {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingsPage {
     Project,
+    /// The setup checklist (`setup::checklist`).
+    GetSetUp,
     General,
     Appearance,
     Plugins,
@@ -163,6 +166,7 @@ impl SettingsPage {
     pub fn label(self) -> &'static str {
         match self {
             SettingsPage::Project => "Project",
+            SettingsPage::GetSetUp => "Get Set Up",
             SettingsPage::General => "General",
             SettingsPage::Appearance => "Appearance",
             SettingsPage::Plugins => "Plugins",
@@ -2257,6 +2261,25 @@ pub struct Workspace {
     pub added_agents: AddedAgents,
     /// Node.js being set up for an agent install that runs npm, or found missing by one.
     pub node_setup: Option<NodeSetup>,
+    /// What's being asked for in context: a feature's macOS permissions, on a card over the
+    /// composer (`setup::Feature`).
+    pub permission_ask: Option<crate::setup::Feature>,
+    /// Permissions whose system prompt the ask card showed this run: their button opens the
+    /// pane next time (Accessibility and Screen Recording don't say they were asked).
+    pub permission_prompted: HashSet<crate::permissions::Permission>,
+    /// While the ask card is up: its permissions looked at every second, so it goes once granted.
+    permission_poll: Option<Task<()>>,
+    /// An agent being installed and signed in from the new-thread screen, without a terminal.
+    pub connect: Option<crate::setup::Connect>,
+    connect_task: Option<Task<()>>,
+    /// Where a setup step opened from Settings › Get Set Up goes back to when it's done.
+    pub onboarding_return: Option<Route>,
+    /// A first run left onboarding while agents were still being looked for: the best one found
+    /// becomes the default agent when the scan ends.
+    pick_default_agent: bool,
+    /// Screenshots of the new-thread screen with no agent ready (`setup-demo`): the mock hides.
+    #[cfg(feature = "shots")]
+    pub no_agent_demo: bool,
     /// ffmpeg or yt-dlp being downloaded for the video watcher (Settings › Tools › Video), or
     /// failed to download; `media_revision` counts the downloads that finished.
     pub media_setup: Option<MediaSetup>,
@@ -2793,6 +2816,15 @@ impl Workspace {
             authenticating_agents: HashSet::new(),
             added_agents: AddedAgents::default(),
             node_setup: None,
+            permission_ask: None,
+            permission_prompted: HashSet::new(),
+            permission_poll: None,
+            connect: None,
+            connect_task: None,
+            onboarding_return: None,
+            pick_default_agent: false,
+            #[cfg(feature = "shots")]
+            no_agent_demo: false,
             media_setup: None,
             media_revision: 0,
             usage_loading: false,
@@ -5126,7 +5158,7 @@ impl Workspace {
 
     /// The cloud providers with a key in the environment or the Keychain, read once until
     /// `forget_keyed_providers`.
-    fn keyed_providers(&self) -> Vec<&'static str> {
+    pub fn keyed_providers(&self) -> Vec<&'static str> {
         self.keyed_providers
             .borrow_mut()
             .get_or_insert_with(|| {
@@ -5242,8 +5274,9 @@ impl Workspace {
         Ok(())
     }
 
-    /// Agents the user can pick right now.
-    pub fn ready_agents(&self) -> Vec<AgentId> {
+    /// The agents that can answer now: installed and signed in, a provider with a key, a local
+    /// server with models. Empty when none can.
+    pub fn ready_agents_found(&self) -> Vec<AgentId> {
         let mut out: Vec<AgentId> = self
             .agents
             .iter()
@@ -5280,6 +5313,13 @@ impl Workspace {
             out.push(AgentId::Direct(catalog::MOCK_RELAY_PROVIDER.into()));
         }
         out.retain(|a| !self.settings.disabled_agents.contains(&a.key()));
+        out
+    }
+
+    /// The agents the user can pick: those found ready (`ready_agents_found`), or Claude Code
+    /// when none is, so there's always one to name.
+    pub fn ready_agents(&self) -> Vec<AgentId> {
+        let mut out = self.ready_agents_found();
         if out.is_empty() {
             out.push(AgentId::ClaudeCode);
         }
@@ -6420,6 +6460,10 @@ impl Workspace {
         let mut notify_text: Option<String> = None;
         // What the agent did to a simulator, for the Simulator tool.
         let mut sim: Vec<crate::panels::simulator::SimActivity> = vec![];
+        // What a tool call says about the Mac's permissions: computer use started, or a protected
+        // folder refused (`setup`), asked for once the batch is in.
+        let mut computer_used = false;
+        let mut refused: Vec<String> = vec![];
         // The user stopped the turn: nothing to tell them.
         let mut interrupted = false;
         // The turn ended at a usage limit: the thread pauses until it resets.
@@ -6809,6 +6853,7 @@ impl Workspace {
                         pr_fx.watch.extend(fx.watch);
                         pr_fx.changed.extend(fx.changed);
                         sim.extend(sim_activity(&tid, &title, &detail));
+                        computer_used |= is_computer_tool(&title);
                     }
                     AgentEvent::ToolLines {
                         id: tid,
@@ -6837,6 +6882,9 @@ impl Workspace {
                         output,
                         ok,
                     } => {
+                        if output.contains("Operation not permitted") {
+                            refused.push(output.clone());
+                        }
                         let testing = live.items.iter().rev().any(|i| {
                             matches!(i, Item::Tool { id, title, detail, .. } if *id == tid
                                 && matches!(sim_activity(&tid, title, detail),
@@ -7339,6 +7387,12 @@ impl Workspace {
         // Whoever waits on a thread an agent started hears it's finished, or needs the user.
         if finished || asked {
             self.lineage_turn_ended(id, interrupted, cx);
+        }
+        if computer_used {
+            self.ask_for(crate::setup::Feature::ComputerUse, true, cx);
+        }
+        for output in refused {
+            self.check_protected_refusal(&output, cx);
         }
         if !sim.is_empty() {
             let follow = self.settings.tools.simulator_follow
@@ -10376,19 +10430,29 @@ impl Workspace {
                             this.refresh_devin_usage(cx);
                         }
                         this.probe_acp_agents(cx);
-                        // Default to an agent that's actually installed.
+                        // Default to an agent that's actually installed: the best one ready
+                        // (`setup::best_agent`).
                         let ready = this.ready_agents();
+                        let best = crate::setup::best_agent(&ready);
                         for p in [
                             &mut this.draft_prefs,
                             &mut this.ide_chat.draft_prefs,
                             &mut this.side_chat.draft_prefs,
                         ] {
                             if !ready.contains(&p.agent) {
-                                if let Some(a) = ready.first() {
+                                if let Some(a) = &best {
                                     p.agent = a.clone();
                                     p.model = None;
                                 }
                             }
+                        }
+                        // A first run that went straight to a thread before the scan was over:
+                        // what it found is the default from now on.
+                        if std::mem::take(&mut this.pick_default_agent)
+                            && let Some(a) = &best
+                        {
+                            this.settings.general.default_agent = a.key();
+                            this.save_settings(cx);
                         }
                         if std::mem::take(&mut this.detect_again) {
                             this.detect_agents(cx);
@@ -11112,13 +11176,28 @@ impl Workspace {
         // whatever the live draft holds (a one-off agent or Full access) into the defaults. The
         // Approvals step saves its own choice.
         if first_time {
+            // The best agent that's ready, where the one the draft has isn't.
+            let ready = self.ready_agents_found();
+            if !ready.contains(&self.draft_prefs.agent)
+                && let Some(best) = crate::setup::best_agent(&ready)
+            {
+                self.draft_prefs.agent = best;
+                self.draft_prefs.model = None;
+            }
             self.settings.general.hand_holding = self.draft_prefs.hand_holding;
             self.settings.general.default_agent = self.draft_prefs.agent.key();
+            // Still looking for agents: the best one found becomes the default when it's over.
+            self.pick_default_agent = self.detecting;
         }
         self.save_settings(cx);
         // Someone new hasn't had their threads brought over yet (launch does it once set up).
         if first_time && self.import_summary.is_none() && !self.importing {
             self.import_threads(cx);
+        }
+        // A step opened from Settings › Get Set Up goes back there.
+        if let Some(route) = self.onboarding_return.take() {
+            self.navigate(route, cx);
+            return;
         }
         let project = project.or_else(|| self.projects.first().map(|p| p.path.clone()));
         self.navigate(Route::Draft { project }, cx);
@@ -11132,6 +11211,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.onboarding_restart = Some(step.unwrap_or(crate::onboarding::Step::Welcome));
+        self.onboarding_return = None;
         self.navigate(Route::Onboarding, cx);
         cx.notify();
     }
@@ -12461,6 +12541,11 @@ const SIM_TEST_TIMEOUT_SECS: u64 = 1860;
 
 /// What tool call `call` (its title and detail, as the transcript has them) does to a simulator:
 /// one of Trek's simulator tools or a shell command that drives one (`simctl`, AXe) or runs tests.
+/// A call to one of computer use's tools (Trek's `trek-computer` server, by any agent's naming).
+fn is_computer_tool(title: &str) -> bool {
+    title.contains(orchestrate::COMPUTER_SERVER)
+}
+
 fn sim_activity(
     call: &str,
     title: &str,

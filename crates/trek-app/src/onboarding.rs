@@ -1,6 +1,9 @@
-//! Onboarding: a short intro (the mark draws itself while the hiker walks up to it), then one
-//! step at a time: Appearance → Permissions (macOS) → Agents → API keys → Local models →
-//! Approvals → Phone & machines → Finish.
+//! Onboarding: a short intro (the mark draws itself while the hiker walks up to it) whose "Get
+//! started" goes straight to a new thread with the best agent signed in here (`setup`). "Set up
+//! first" walks the steps instead: Appearance → Agents → API keys → Local models → Approvals →
+//! Phone & machines → Finish. The Mac's permissions aren't a step: each is asked for when a
+//! feature first needs it, and the list of them opens from Settings › Get Set Up, the checklist
+//! every step is also opened from alone (with Done back to it).
 //!
 //! It shows on a first run, and once more for everyone when a new onboarding ships
 //! (`settings.onboarding.version`, see `trek_core::settings::ONBOARDING_VERSION`). Every step is
@@ -99,12 +102,19 @@ impl Step {
     }
 }
 
-/// The steps shown, in order: Permissions only where the system has any to ask for (macOS).
-pub fn steps(mac: bool) -> Vec<Step> {
+/// The steps "Set up first" walks through, in order. Permissions isn't one of them: each is
+/// asked for when a feature first needs it (`setup::Feature`), and the Mac's list is opened
+/// from Settings › Get Set Up.
+pub fn steps(_mac: bool) -> Vec<Step> {
     Step::ALL
         .into_iter()
-        .filter(|s| mac || *s != Step::Permissions)
+        .filter(|s| *s != Step::Permissions)
         .collect()
+}
+
+/// Whether `step` can be shown here at all: the walk's steps, and Permissions on a Mac.
+pub fn offered(step: Step, mac: bool) -> bool {
+    step != Step::Permissions || mac
 }
 
 /// The steps on this platform.
@@ -595,7 +605,7 @@ impl Onboarding {
 
     fn show(&mut self, step: Step, cx: &mut Context<Self>) {
         // A step this platform doesn't show (Permissions on Windows): the one after it.
-        let step = if self.here.contains(&step) {
+        let step = if self.here.contains(&step) || offered(step, crate::words::is_mac()) {
             step
         } else {
             Step::ALL
@@ -608,8 +618,12 @@ impl Onboarding {
             self.left(cx);
         }
         self.step = step;
-        self.workspace
-            .update(cx, |ws, cx| ws.remember_onboarding_step(step.key(), cx));
+        self.workspace.update(cx, |ws, cx| {
+            ws.remember_onboarding_step(step.key(), cx);
+            if step != Step::Welcome && step != Step::Finish {
+                ws.saw_setup_step(step.key(), cx);
+            }
+        });
         self.entered(cx);
         cx.notify();
     }
@@ -659,6 +673,13 @@ impl Onboarding {
             Some(next) => self.go(next, cx),
             None => self.finish(cx),
         }
+    }
+
+    /// One step alone, with Done: opened from Settings › Get Set Up (Done goes back there), or
+    /// a step the walk doesn't take (the Mac's permissions).
+    fn single(&self, cx: &App) -> bool {
+        self.workspace.read(cx).onboarding_return.is_some()
+            || (self.step != Step::Welcome && !self.here.contains(&self.step))
     }
 
     /// Finished (or skipped): saved so it doesn't show again until a new version, and on to a
@@ -834,6 +855,21 @@ impl Onboarding {
 
     fn footer(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
+        if self.single(cx) {
+            return h_flex()
+                .w(px(COLUMN))
+                .h(px(64.))
+                .border_t_1()
+                .border_color(theme.foreground.opacity(0.07))
+                .child(div().flex_1())
+                .child(
+                    Button::new("ob-next")
+                        .primary()
+                        .label("Done")
+                        .on_click(cx.listener(|this, _, _, cx| this.finish(cx))),
+                )
+                .into_any_element();
+        }
         let last = self.step == Step::Finish;
         h_flex()
             .w(px(COLUMN))
@@ -924,7 +960,7 @@ impl Render for Onboarding {
                     .w_full()
                     .justify_center()
                     .pt(px(28.))
-                    .child(self.progress(cx)),
+                    .when(!self.single(cx), |el| el.child(self.progress(cx))),
             )
             .child(
                 div()
@@ -1012,13 +1048,16 @@ mod tests {
         let windows = steps(false);
         assert_eq!(mac.first(), Some(&Step::Welcome));
         assert_eq!(mac.last(), Some(&Step::Finish));
-        assert!(mac.contains(&Step::Permissions));
+        // Permissions are asked for in context, not walked through: the Mac's list is opened
+        // from the checklist alone.
+        assert!(!mac.contains(&Step::Permissions) && !windows.contains(&Step::Permissions));
+        assert!(super::offered(Step::Permissions, true));
         assert!(
-            !windows.contains(&Step::Permissions),
+            !super::offered(Step::Permissions, false),
             "Windows asks for none"
         );
         assert_eq!(next_step(Step::Appearance, &windows), Some(Step::Agents));
-        assert_eq!(next_step(Step::Appearance, &mac), Some(Step::Permissions));
+        assert_eq!(next_step(Step::Appearance, &mac), Some(Step::Agents));
         assert_eq!(prev_step(Step::Agents, &windows), Some(Step::Appearance));
         assert_eq!(next_step(Step::Finish, &mac), None);
         assert_eq!(prev_step(Step::Welcome, &mac), None);
@@ -1032,9 +1071,10 @@ mod tests {
         // Quit on a step: the next launch is back on it.
         saved.step = Some("providers".into());
         assert_eq!(start_step(&saved, &mac), Step::Providers);
-        // A step this platform doesn't show, or one this build doesn't know, starts over.
+        // A step the walk doesn't show, or one this build doesn't know, starts over.
         saved.step = Some("permissions".into());
         assert_eq!(start_step(&saved, &windows), Step::Welcome);
+        assert_eq!(start_step(&saved, &mac), Step::Welcome);
         saved.step = Some("somewhere-new".into());
         assert_eq!(start_step(&saved, &mac), Step::Welcome);
         // Finished: nothing to resume (and it isn't shown at launch at all).
