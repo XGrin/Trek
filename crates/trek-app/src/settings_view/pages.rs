@@ -2698,7 +2698,9 @@ impl SettingsView {
                         // No colour is a neutral ring, as the badge is then, so it doesn't read as one of the picks.
                         match hue {
                             None => dot.border_2().border_color(cx.theme().muted_foreground),
-                            Some(_) => dot.bg(ui::project_ink(ui::project_hue(&project.name, hue), dark)),
+                            Some(_) => {
+                                dot.bg(ui::project_ink(ui::project_hue(&project.name, hue), dark))
+                            }
                         }
                     })
                     .on_click(move |_, _, cx| {

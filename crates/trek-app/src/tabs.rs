@@ -127,10 +127,13 @@ fn glyph(
     };
     let amber = palette::needs_you(cx);
     match (kind, state) {
-        (Kind::Asking(Some(AskKind::Plan)), _) => (icon(Lucide::ListChecks, amber), "Plan to review"),
-        (Kind::Asking(Some(AskKind::Questions)), _) => {
-            (icon(Lucide::MessageCircleQuestionMark, amber), "Question for you")
+        (Kind::Asking(Some(AskKind::Plan)), _) => {
+            (icon(Lucide::ListChecks, amber), "Plan to review")
         }
+        (Kind::Asking(Some(AskKind::Questions)), _) => (
+            icon(Lucide::MessageCircleQuestionMark, amber),
+            "Question for you",
+        ),
         (Kind::Asking(Some(AskKind::Secret)), _) => (icon(Lucide::Key, amber), "Secret asked for"),
         (Kind::Asking(None), _) => (icon(Lucide::Hand, amber), "Waiting for approval"),
         (_, RunState::Idle) if sub_asking => (icon(Lucide::Hand, amber), "A sub-agent is asking"),
@@ -138,9 +141,14 @@ fn glyph(
         (_, RunState::Working) => (icon(Lucide::LoaderCircle, palette::working(cx)), "Working"),
         (_, RunState::NeedsYou) => (icon(Lucide::Hand, amber), "Needs you"),
         (_, RunState::Failed) => (icon(Lucide::CircleX, palette::failed(cx)), "Failed"),
-        (_, RunState::Idle) if unread => (icon(Lucide::CircleCheck, palette::emerald(cx)), "Finished"),
+        (_, RunState::Idle) if unread => {
+            (icon(Lucide::CircleCheck, palette::emerald(cx)), "Finished")
+        }
         (Kind::Study, _) => (icon(Lucide::GraduationCap, theme.muted_foreground), "Study"),
-        (Kind::SubAgent, _) => (icon(Lucide::CornerDownRight, theme.muted_foreground), "Sub-agent"),
+        (Kind::SubAgent, _) => (
+            icon(Lucide::CornerDownRight, theme.muted_foreground),
+            "Sub-agent",
+        ),
         (Kind::Worktree, _) => (icon(Lucide::GitBranch, theme.muted_foreground), "Worktree"),
         (Kind::Agent(agent), _) => (
             crate::ui::agent_logo(agent, px(13.), cx).into_any_element(),

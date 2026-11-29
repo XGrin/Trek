@@ -5546,8 +5546,8 @@ impl Render for ThreadView {
             },
             |_, _, _, _| {},
         )
-            .absolute()
-            .size_0();
+        .absolute()
+        .size_0();
         let room = {
             let room = self.room.clone();
             canvas(move |b, _, _| room.set(b.size.height), |_, _, _, _| {})
