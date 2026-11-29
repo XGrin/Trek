@@ -9,10 +9,10 @@ mod keyboard;
 mod local_models;
 mod mobile;
 mod pages;
-mod setup;
 mod plugins;
 pub mod privacy;
 pub(crate) mod rules;
+mod setup;
 pub(crate) use mobile::{qr, qr_low};
 pub(crate) use pages::theme_tiles;
 

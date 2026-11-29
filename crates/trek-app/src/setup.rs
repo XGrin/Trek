@@ -120,7 +120,10 @@ pub fn still_needed(p: Permission, status: Status) -> bool {
 }
 
 /// `feature`'s permissions that aren't granted, with where each stands (`status` reads one).
-pub fn missing(feature: &Feature, status: impl Fn(Permission) -> Status) -> Vec<(Permission, Status)> {
+pub fn missing(
+    feature: &Feature,
+    status: impl Fn(Permission) -> Status,
+) -> Vec<(Permission, Status)> {
     feature
         .needs()
         .iter()
@@ -149,7 +152,10 @@ pub fn protected_refusal(output: &str, home: &Path) -> Option<String> {
                 let at = |p: &str| {
                     line.match_indices(p).any(|(i, _)| {
                         // The folder itself or something in it, not "Documents-old".
-                        matches!(line[i + p.len()..].chars().next(), None | Some('/' | ':' | '\'' | '"' | ' '))
+                        matches!(
+                            line[i + p.len()..].chars().next(),
+                            None | Some('/' | ':' | '\'' | '"' | ' ')
+                        )
                     })
                 };
                 (at(&full) || at(&tilde)).then(|| name.to_string())
@@ -264,13 +270,33 @@ impl Facts {
             keys: !s.api_providers.is_empty() || !ws.keyed_providers().is_empty(),
             local_models: ready.iter().any(|a| rank(a) == 4),
             phone: s.mobile.enabled || !ws.machines.list.is_empty(),
-            permissions: crate::permissions::Permission::ALL
-                .iter()
-                .filter(|p| !p.optional())
-                .all(|p| !still_needed(*p, crate::permissions::status(*p))),
+            permissions: permissions_granted(),
             seen: s.onboarding.seen.clone(),
         }
     }
+}
+
+/// Every permission a built-in feature needs is granted. Looked at no more than every two
+/// seconds: the new-thread screen's card asks on every draw, and each look asks macOS (TCC, the
+/// notification center) or opens a file (Full Disk Access).
+fn permissions_granted() -> bool {
+    use std::cell::Cell;
+    use std::time::{Duration, Instant};
+    thread_local! {
+        static LAST: Cell<Option<(Instant, bool)>> = const { Cell::new(None) };
+    }
+    if let Some((at, granted)) = LAST.get()
+        && at.elapsed() < Duration::from_secs(2)
+        && !cfg!(any(test, feature = "test-support"))
+    {
+        return granted;
+    }
+    let granted = crate::permissions::Permission::ALL
+        .iter()
+        .filter(|p| !p.optional())
+        .all(|p| !still_needed(*p, crate::permissions::status(*p)));
+    LAST.set(Some((Instant::now(), granted)));
+    granted
 }
 
 /// The setup checklist, in the order it's best done: Settings › Get Set Up and the card under
@@ -283,8 +309,9 @@ pub fn checklist(f: &Facts, mac: bool) -> Vec<Item> {
             title: "Your agents",
             detail: match &f.ready_agent {
                 Some(name) => format!("{name} is ready. Add others and their logins."),
-                None => "Install an agent CLI and sign in, or use an API key or a local model."
-                    .into(),
+                None => {
+                    "Install an agent CLI and sign in, or use an API key or a local model.".into()
+                }
             },
             done: f.ready_agent.is_some(),
         },
@@ -483,12 +510,19 @@ pub fn connect_panel(ws: &Entity<Workspace>, cx: &App) -> Option<AnyElement> {
             ws.update(cx, |ws, cx| ws.navigate(route.clone(), cx))
         }
     };
-    let (title, body, action): (String, String, AnyElement) = match connect.as_ref().map(|c| &c.stage) {
+    let (title, body, action): (String, String, AnyElement) = match connect
+        .as_ref()
+        .map(|c| &c.stage)
+    {
         None => (
             format!("No agent is signed in on {this} yet"),
             format!(
                 "Trek runs each vendor's own agent with your login. {} {name} here, then ask away.",
-                if installed { "Sign in to" } else { "Install and sign in to" }
+                if installed {
+                    "Sign in to"
+                } else {
+                    "Install and sign in to"
+                }
             ),
             Button::new("connect-go")
                 .primary()
@@ -578,18 +612,20 @@ pub fn connect_panel(ws: &Entity<Workspace>, cx: &App) -> Option<AnyElement> {
                     .gap(px(12.))
                     .px(px(16.))
                     .py(px(14.))
-                    .child(div().pt(px(2.)).w(px(24.)).flex().justify_center().child(lead))
+                    .child(
+                        div()
+                            .pt(px(2.))
+                            .w(px(24.))
+                            .flex()
+                            .justify_center()
+                            .child(lead),
+                    )
                     .child(
                         v_flex()
                             .flex_1()
                             .min_w_0()
                             .gap(px(4.))
-                            .child(
-                                div()
-                                    .text_size(px(text::TITLE))
-                                    .font_medium()
-                                    .child(title),
-                            )
+                            .child(div().text_size(px(text::TITLE)).font_medium().child(title))
                             .when(!body.is_empty(), |el| {
                                 el.child(
                                     div()
@@ -657,7 +693,11 @@ pub fn setup_card(ws: &Entity<Workspace>, cx: &App) -> Option<AnyElement> {
         return None;
     }
     let theme = cx.theme().clone();
-    let next = items.iter().find(|i| !i.done).map(|i| i.title).unwrap_or("");
+    let next = items
+        .iter()
+        .find(|i| !i.done)
+        .map(|i| i.title)
+        .unwrap_or("");
     let (open, dismiss) = (ws.clone(), ws.clone());
     Some(
         h_flex()
@@ -769,10 +809,19 @@ mod tests {
             Some("~/Desktop")
         );
         let icloud = "open '/Users/ada/Library/Mobile Documents/com~apple~CloudDocs/x': Operation not permitted";
-        assert_eq!(protected_refusal(icloud, home).as_deref(), Some("iCloud Drive"));
+        assert_eq!(
+            protected_refusal(icloud, home).as_deref(),
+            Some("iCloud Drive")
+        );
         // Not a refusal, another folder, or a folder that only starts the same.
-        assert_eq!(protected_refusal("/Users/ada/Documents: No such file", home), None);
-        assert_eq!(protected_refusal("/Users/ada/code: Operation not permitted", home), None);
+        assert_eq!(
+            protected_refusal("/Users/ada/Documents: No such file", home),
+            None
+        );
+        assert_eq!(
+            protected_refusal("/Users/ada/code: Operation not permitted", home),
+            None
+        );
         assert_eq!(
             protected_refusal("/Users/ada/Documents-old/x: Operation not permitted", home),
             None

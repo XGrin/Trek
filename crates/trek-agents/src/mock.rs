@@ -2705,7 +2705,13 @@ impl Session {
     /// Write a look as a plugin (the trek-theme skill's folder), turn it on as `trek plugin
     /// enable` does and ask Trek to switch to it, as an agent does.
     /// A tool call `title` (`detail`) that fails with `output`, then `answer`.
-    async fn refused_call(&mut self, title: &str, detail: &str, output: &str, answer: &str) -> Step {
+    async fn refused_call(
+        &mut self,
+        title: &str,
+        detail: &str,
+        output: &str,
+        answer: &str,
+    ) -> Step {
         let id = self.id("tool");
         self.tool_start(&id, title, detail).await?;
         self.pause(paced(150)).await?;

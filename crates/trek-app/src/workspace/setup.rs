@@ -100,8 +100,12 @@ impl Workspace {
 
     /// Setup step `key` was opened: the checklist ticks it off.
     pub fn saw_setup_step(&mut self, key: &str, cx: &mut Context<Self>) {
-        if self.settings.onboarding.saw(key) {
-            self.save_settings(cx);
+        // Only written down: nothing else follows from a tick (`save_settings` would sync the
+        // phone server and the defaults as well).
+        if self.settings.onboarding.saw(key)
+            && let Err(e) = self.settings.save()
+        {
+            self.save_failed(&e, cx);
         }
     }
 
@@ -297,7 +301,10 @@ impl Workspace {
             let steps: [(Option<Stage>, &str); 4] = [
                 (None, "Downloading the installer…"),
                 (None, "Installed to ~/.local/bin"),
-                (Some(Stage::SigningIn), "Opening the sign-in page in your browser…"),
+                (
+                    Some(Stage::SigningIn),
+                    "Opening the sign-in page in your browser…",
+                ),
                 (None, "Signed in."),
             ];
             for (stage, line) in steps {
@@ -420,7 +427,9 @@ async fn run_for_panel(
     while let Ok(out) = rx.recv().await {
         match out {
             Out::Line(line) => {
-                let line = trek_core::agent_update::strip_ansi(&line).trim().to_string();
+                let line = trek_core::agent_update::strip_ansi(&line)
+                    .trim()
+                    .to_string();
                 if line.is_empty() {
                     continue;
                 }

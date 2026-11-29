@@ -281,10 +281,20 @@ fn get_started_is_one_click_to_a_ready_composer_and_a_first_answer() {
         ));
         let s = Settings::load();
         assert!(s.onboarding.completed && !s.onboarding.due());
-        assert_eq!(s.general.default_agent, mock().key(), "the agent that's ready");
+        assert_eq!(
+            s.general.default_agent,
+            mock().key(),
+            "the agent that's ready"
+        );
         assert!(trek.visible(cx, "model-pill"), "the composer, ready");
-        assert!(!trek.visible(cx, "connect-agent"), "an agent is ready: nothing to set up");
-        assert!(!trek.visible(cx, "permission-ask"), "nothing asked at launch");
+        assert!(
+            !trek.visible(cx, "connect-agent"),
+            "an agent is ready: nothing to set up"
+        );
+        assert!(
+            !trek.visible(cx, "permission-ask"),
+            "nothing asked at launch"
+        );
         assert!(trek_app::permissions::fake::prompted().is_empty());
 
         // A first answer: type, send.
@@ -320,7 +330,10 @@ fn the_rest_of_setup_is_a_checklist_not_a_gate() {
         trek.render(cx);
         assert_eq!(trek.read(cx, |ws, _| ws.route.clone()), Route::Onboarding);
         assert!(trek.visible(cx, "ob-glass") || cfg!(windows));
-        assert!(!trek.visible(cx, "ob-progress-appearance"), "one step, no walk");
+        assert!(
+            !trek.visible(cx, "ob-progress-appearance"),
+            "one step, no walk"
+        );
         assert!(!trek.visible(cx, "ob-back"));
         click_after_settling(&trek, cx, "ob-next"); // Done
         trek.render(cx);
@@ -454,7 +467,10 @@ fn permissions_are_asked_for_in_context_once() {
             },
             AgentEvent::ToolFinished {
                 id: "ls".into(),
-                output: format!("ls: {}/Documents/notes: Operation not permitted", home.display()),
+                output: format!(
+                    "ls: {}/Documents/notes: Operation not permitted",
+                    home.display()
+                ),
                 ok: false,
             },
         ];

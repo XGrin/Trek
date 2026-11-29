@@ -1052,7 +1052,10 @@ mod tests {
         // from the checklist alone.
         assert!(!mac.contains(&Step::Permissions) && !windows.contains(&Step::Permissions));
         assert!(super::offered(Step::Permissions, true));
-        assert!(!super::offered(Step::Permissions, false), "Windows asks for none");
+        assert!(
+            !super::offered(Step::Permissions, false),
+            "Windows asks for none"
+        );
         assert_eq!(next_step(Step::Appearance, &windows), Some(Step::Agents));
         assert_eq!(next_step(Step::Appearance, &mac), Some(Step::Agents));
         assert_eq!(prev_step(Step::Agents, &windows), Some(Step::Appearance));
