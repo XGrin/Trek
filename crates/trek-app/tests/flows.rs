@@ -926,7 +926,22 @@ fn plans_can_be_sent_back_or_approved() {
         assert!(trek.read(cx, |ws, _| ws.draft_prefs.plan));
         let id = trek.send(cx, "add auth");
         trek.wait_needs_you(cx, &id).await;
+        trek.render(cx);
         assert!(trek.visible(cx, "plan-approve"));
+        // Waiting on the user is what the composer's button says, not Stop; the tab says so too.
+        assert!(trek.visible(cx, "awaiting") && !trek.visible(cx, "stop"));
+        assert!(trek.visible(cx, format!("tab-glyph-{id}")));
+        // The card follows the short conversation rather than wait at the window's foot.
+        let (asked, card) = (
+            trek.bounds(cx, ("user-msg", 0usize)).expect("the message"),
+            trek.bounds(cx, "plan-scroll").expect("the plan"),
+        );
+        assert!(
+            card.top() - asked.bottom() < gpui_kit::px(160.),
+            "the plan sits under the conversation: message ends at {:?}, plan starts at {:?}",
+            asked.bottom(),
+            card.top()
+        );
         trek.click(cx, "plan-revise");
         trek.wait_done(cx, &id, RunState::Idle).await;
         assert!(trek.answers(cx, &id).contains("keep refining the plan"));
@@ -936,6 +951,8 @@ fn plans_can_be_sent_back_or_approved() {
         trek.wait_needs_you(cx, &id).await;
         trek.click(cx, "plan-approve");
         trek.wait_done(cx, &id, RunState::Idle).await;
+        trek.render(cx);
+        assert!(!trek.visible(cx, "awaiting"), "answered: nothing waits");
         assert!(trek.answers(cx, &id).contains("Implemented the plan"));
         assert!(
             !trek.read(cx, |ws, _| ws.live[&id].plan),

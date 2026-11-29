@@ -2,7 +2,7 @@
 
 ## What it does
 
-Runs coding agents in a shared conversation UI. A draft chooses project, agent, model, effort, hand-holding, plan mode, and optional worktree. The composer supports queued or steering follow-ups, `/` commands, `@` files, `$` skills, pasted/dropped/picked images, app snapshots, and (Mac, bundled builds) voice mode. Permission, question, and plan requests appear as answerable cards.
+Runs coding agents in a shared conversation UI. A draft chooses project, agent, model, effort, hand-holding, plan mode, and optional worktree. The composer supports queued or steering follow-ups, `/` commands, `@` files, `$` skills, pasted/dropped/picked images, app snapshots, and (Mac, bundled builds) voice mode. Permission, question, and plan requests appear as answerable cards, drawn just under a short conversation; while one waits, the composer's round button shows the request's glyph in amber (`awaiting`) instead of Stop (⌘. still stops), and the thread's tab shows the same glyph (`tab-glyph-<id>`: plan, question, approval, working, failed, finished unread, Study, sub-agent, worktree, else the agent's logo).
 
 ## Reach it as a user
 
