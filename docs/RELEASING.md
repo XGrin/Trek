@@ -589,7 +589,7 @@ load address in `/proc/<pid>/maps`), or `gdb trek` with the `.debug` beside it.
    channel stops a download and deletes anything the old channel downloaded or staged.
 3. Stage: unpack in that folder, then check the bundle id, that the version is exactly the advertised one
    and newer than the running one, and the code signature; clear quarantine. Now the sidebar shows an
-   ember **Update** pill and Settings → Updates shows the release notes and **Restart to update**.
+   **Update** pill and Settings → Updates shows the release notes and **Restart to update**.
 4. Install, when the user restarts or quits Trek. With nothing running a restart is immediate. With chats
    running (turns, sub-agents out in the background) or the iPhone app being installed, the updater says how
    many and offers **Installs when N threads finish** (the default), **Install now** (it says it stops them

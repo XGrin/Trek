@@ -139,7 +139,7 @@ struct SettingsHeader: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// "Encrypted and pinned" with a lock, or how many connections aren't, in amber.
+    /// "Encrypted and pinned" with a lock, or how many connections aren't, in ink with an open lock.
     @ViewBuilder
     private var security: some View {
         let plain = SettingsGlance.unencrypted(glances)
@@ -153,7 +153,7 @@ struct SettingsHeader: View {
             } else {
                 Label(glances.count == 1 ? "Unencrypted connection" : "\(plain) of \(glances.count) unencrypted",
                       systemImage: "lock.open.fill")
-                    .foregroundStyle(Trek.approval)
+                    .foregroundStyle(Trek.caution)
             }
         }
         .font(.ui(.subheadline).weight(.medium))
@@ -207,14 +207,14 @@ struct MachineChip: View {
     }
 }
 
-/// A machine's connection as a colour: green when connected, amber while connecting, red when it
+/// A machine's connection as a colour: green when connected, ink while connecting, red when it
 /// can't be used; the demo's in indigo.
 enum MachineStatus {
     static func color(_ link: HostLink, demo: Bool) -> Color {
         if demo { return Trek.plan }
         switch link.connection {
         case .connected: return Trek.done
-        case .connecting: return Trek.approval
+        case .connecting: return Trek.caution
         default: return Trek.failed
         }
     }

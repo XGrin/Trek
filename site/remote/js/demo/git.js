@@ -297,7 +297,7 @@ function rand(seed) {
 
 /** The design tokens, generated as a design system's are: long enough to open folded. */
 function tokensCss() {
-  const hues = [['gray', 260, 0.012], ['orange', 50, 0.17], ['amber', 75, 0.16], ['green', 150, 0.15], ['teal', 185, 0.12], ['blue', 255, 0.17], ['indigo', 275, 0.16], ['violet', 295, 0.17], ['pink', 350, 0.16], ['red', 25, 0.19]];
+  const hues = [['gray', 260, 0.012], ['lime', 130, 0.16], ['cyan', 215, 0.12], ['green', 150, 0.15], ['teal', 185, 0.12], ['blue', 255, 0.17], ['indigo', 275, 0.16], ['violet', 295, 0.17], ['pink', 350, 0.16], ['red', 25, 0.19]];
   const steps = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
   const parts = ['button', 'input', 'select', 'checkbox', 'switch', 'tabs', 'card', 'dialog', 'sheet', 'menu', 'toast', 'tooltip', 'badge', 'avatar', 'table', 'list'];
   const props = ['bg', 'bg-hover', 'bg-active', 'fg', 'border', 'border-focus', 'shadow', 'radius'];

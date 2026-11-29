@@ -236,7 +236,7 @@ struct SettingsView: View {
         } else {
             Label(model.links.count == 1 ? "Unencrypted" : "\(plain) unencrypted", systemImage: "lock.open.fill")
                 .labelStyle(SettingsLineLabelStyle())
-                .foregroundStyle(Trek.approval)
+                .foregroundStyle(Trek.caution)
         }
     }
 
@@ -325,7 +325,7 @@ struct SettingsView: View {
             if let expiry = AppSigning.expiry {
                 LabeledContent("Signed until") {
                     Text(expiry.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
-                        .foregroundStyle(expiry.timeIntervalSinceNow < AppSigning.soon ? Trek.approval : Trek.muted)
+                        .foregroundStyle(expiry.timeIntervalSinceNow < AppSigning.soon ? Trek.caution : Trek.muted)
                 }
             }
             LabeledContent("Protocol", value: "v\(trekProtocolVersion)")
@@ -641,10 +641,10 @@ private struct AgentRow: View {
         return "\(Int(max(0, 100 - t.percent).rounded()))% left"
     }
 
-    /// Amber from 80% used, red from 95%, as the Mac's Usage button.
+    /// Full ink from 80% used, red from 95%, as the Mac's Usage button.
     private var leftColor: Color {
         let used = plan?.tightest?.percent ?? 0
-        return used >= 95 ? Trek.failed : used >= 80 ? Trek.approval : Trek.muted
+        return used >= 95 ? Trek.failed : used >= 80 ? Trek.caution : Trek.muted
     }
 }
 
@@ -690,7 +690,7 @@ extension View {
     }
 }
 
-/// "Encrypted · pinned" with a lock, or "Unencrypted" in amber for a plain `ws://` Mac.
+/// "Encrypted · pinned" with a lock, or "Unencrypted" with an open lock for a plain `ws://` Mac.
 struct SecurityRow: View {
     var transport: Transport
 
@@ -701,7 +701,7 @@ struct SecurityRow: View {
                     .foregroundStyle(Trek.done)
             } else {
                 Label("Unencrypted", systemImage: "lock.open.fill")
-                    .foregroundStyle(Trek.approval)
+                    .foregroundStyle(Trek.caution)
             }
         }
         .labelStyle(SecurityLabelStyle())

@@ -469,7 +469,7 @@ struct NewThreadAccessory: View {
                         Label("\(needsYou)", systemImage: "hand.raised.fill")
                             .font(.ui(.footnote).weight(.semibold))
                             .contentTransition(.numericText(value: Double(needsYou)))
-                            .foregroundStyle(Trek.approval)
+                            .foregroundStyle(Trek.needsYou)
                             .labelStyle(.titleAndIcon)
                             .padding(.horizontal, 8)
                             .frame(maxHeight: .infinity)
@@ -483,7 +483,7 @@ struct NewThreadAccessory: View {
                     // Every tab has this pill, so it's where a machine that can't be reached is said:
                     // beacons for work the phone can no longer see would claim more than it knows.
                     HStack(spacing: 6) {
-                        Image(systemName: "wifi.exclamationmark").foregroundStyle(Trek.approval)
+                        Image(systemName: "wifi.exclamationmark").foregroundStyle(Trek.caution)
                         Text(Self.away(away)).font(.ui(.footnote).weight(.medium)).foregroundStyle(Trek.muted).lineLimit(1)
                     }
                     .accessibilityElement(children: .combine)

@@ -1,8 +1,8 @@
 # Alpenglow: Trek over the mountains at first light. Bierstadt's Sunrise on the Matterhorn lies
-# across the whole chat under a scrim that keeps the text readable, with dusk-blue chrome, a warm
-# peach accent and soft corners.
+# across the whole chat under a scrim that keeps the text readable, with dusk-blue chrome, an
+# alpenglow-pink accent and soft corners.
 name = "Alpenglow"
-description = "Sunrise on the Matterhorn behind the chat, dusk-blue chrome, a peach accent."
+description = "Sunrise on the Matterhorn behind the chat, dusk-blue chrome, an alpenglow-pink accent."
 mode = "dark"
 
 [fonts]
@@ -22,8 +22,8 @@ dim = 0
 style = "calm"
 
 [dark]
-accent = "#FF9E6B"
-on_accent = "#1E0C03"
+accent = "#F29BC4"
+on_accent = "#2A0A1A"
 window = "#0C0F1C"
 sidebar = "#0F1324"
 surface = "#191E34"
@@ -33,7 +33,7 @@ muted = "#9799B3"
 border = "#272D48"
 
 [light]
-accent = "#B24A17"
+accent = "#A3306E"
 on_accent = "#FFFFFF"
 window = "#FBF6F0"
 sidebar = "#F5EEE6"

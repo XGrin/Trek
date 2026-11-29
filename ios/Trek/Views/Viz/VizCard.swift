@@ -28,22 +28,25 @@ struct VizLook {
     static func tone(_ tone: VizTone?) -> Color {
         switch tone ?? .accent {
         case .neutral: Trek.muted
-        case .accent: Trek.ember
+        case .accent: Trek.accent
         case .positive: Trek.done
-        case .warning: Trek.approval
+        // A warning that can wait: ink, its words say what (red is for what broke).
+        case .warning: Trek.caution
         case .negative: Trek.failed
         case .info: Trek.sky
         }
     }
 
-    /// The Mac's sixth series hue: Trek has no token for it.
+    /// The Mac's sixth series hue: Trek has no token for it. No series takes ember or amber:
+    /// ember is for what needs you.
     private static let pink = Color(light: 0xDB2777, dark: 0xF472B6)
+    private static let violet = Color(light: 0x7C3AED, dark: 0xA78BFA)
 
     /// Series `i`'s colour: its tone when it has one, else the next categorical hue (by its place
     /// in the data, so switching others off never repaints it).
     static func series(_ i: Int, tone: VizTone? = nil) -> Color {
         if let tone { return Self.tone(tone) }
-        return [Trek.sky, Trek.ember, Trek.done, Trek.indigo, Trek.approval, pink][i % 6]
+        return [Trek.sky, pink, Trek.done, Trek.indigo, Trek.teal, violet][i % 6]
     }
 }
 
@@ -506,7 +509,7 @@ struct VizInvalid: View {
         let look = VizLook(dark: scheme == .dark)
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Trek.approval).font(.system(size: 12))
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Trek.caution).font(.system(size: 12))
                 Text("Couldn't draw this visualization: \(reason)")
                     .scaledFont(13, relativeTo: .footnote)
                     .foregroundStyle(look.muted)
@@ -515,7 +518,7 @@ struct VizInvalid: View {
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 8)
-            .background(Trek.approval.opacity(look.dark ? 0.06 : 0.07), in: RoundedRectangle(cornerRadius: Trek.corner(10), style: .continuous))
+            .background(Trek.foreground.opacity(look.dark ? 0.04 : 0.04), in: RoundedRectangle(cornerRadius: Trek.corner(10), style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Trek.corner(10), style: .continuous).strokeBorder(look.hairline, lineWidth: 0.75))
             Button {
                 withAnimation(.snappy(duration: 0.22)) { open.toggle() }

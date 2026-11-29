@@ -153,7 +153,7 @@ pub fn element(project: &Path, mine: bool, dots_only: bool, cx: &App) -> AnyElem
         .map_or(0, |first| first.saturating_sub(1).min(WEEKS - 8));
     let span = WEEKS - from;
     let heights = ridge(&year.weeks[from..]);
-    let accent = theme.primary;
+    let accent = crate::palette::accent(cx);
     let ink = theme.foreground;
     let dark = theme.mode.is_dark();
     let peak = busiest.map(|(i, _)| i.saturating_sub(from));

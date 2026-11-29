@@ -1,8 +1,9 @@
 import SwiftUI
 import UIKit
 
-// Trek's palette — Night in dark mode, Paper in light. Ember is for the logo and
-// for status, never for buttons; colour only where something wants action, is moving, or broke.
+// Trek's palette — Night in dark mode, Paper in light. Ember is the one accent and it means
+// "needs you", plus the one main button on a screen. Working is neutral and says so with motion;
+// a warning that can wait is ink with its words or icon; red is for what broke.
 
 nonisolated extension Color {
     init(hex: UInt32, alpha: Double = 1) {
@@ -61,25 +62,40 @@ enum Trek {
     static var border: Color { paint.border }
     static var foreground: Color { paint.foreground }
     static var muted: Color { paint.muted }
-    /// The accent: ember in Trek's own look, the theme's otherwise.
+    /// Ember, the same in every look: what needs you (as a dot, mark, icon or wash) and the one
+    /// main button's fill.
     static var ember: Color { paint.ember }
-    /// Text on an ember button (`primary.foreground`).
+    /// Text on an ember fill (`primary.foreground`).
     static var onEmber: Color { paint.onEmber }
-    /// Links in answers: ember, a shade darker on Paper so it reads at body size.
+    /// Ember as words: a shade darker on Paper so it passes at body size.
+    static var emberInk: Color { paint.emberInk }
+    /// The look's own accent (the ink in Trek's own): what's picked or switched on. Never what
+    /// needs you, which is always ember.
+    static var accent: Color { paint.accent }
+    /// Links in answers: the accent, a shade darker on Paper so it reads at body size.
     static var link: Color { paint.link }
     static let sunrise = LinearGradient(colors: [Color(hex: 0xFF4D2E), Color(hex: 0xFF8A3D), Color(hex: 0xFFC56B)],
                                         startPoint: .bottomLeading, endPoint: .topTrailing)
 
     // Status. Paper's are dark enough to read as small text.
-    static var working: Color { ember }
+    /// Work going on: neutral, the secondary ink; a pulse or spinner says it's live, not a hue.
+    static var working: Color { muted }
     /// A filled button that destroys something, with white text on it (the Mac's
     /// `danger.background`: 4.5:1 under white, which `failed` isn't in Night).
     static let danger = Color(hex: 0xD93A3F)
-    /// Anything waiting on you (an approval, a question, a plan): amber, as on the Mac.
-    static let approval = Color(light: 0x976300, dark: 0xFFB020)
+    /// Anything waiting on you (an approval, a question, a plan to review, a secret asked, a cut-off
+    /// turn), as words: ember's ink, so they read on Paper. Its dots and icons take plain `ember`
+    /// (`StatusLook.markColor`).
+    static var needsYou: Color { emberInk }
+    /// A warning that doesn't need you yet (usage nearing a limit, unencrypted, connecting,
+    /// conflicts): the primary ink, not muted, with its icon or words saying what. Red is for
+    /// what broke.
+    static var caution: Color { foreground }
     static let indigo = Color(light: 0x5B5BD6, dark: 0x8B8CFF)
-    /// Plan mode and plan cards.
+    /// Plan mode (the switch), not a plan waiting on you: that's `needsYou`.
     static let plan = indigo
+    /// Teal, for charts and lanes: the series slot ember and amber used to take.
+    static let teal = Color(light: 0x0F766E, dark: 0x2DD4BF)
     static let done = Color(light: 0x177D4E, dark: 0x3FCF8E)
     static let failed = Color(light: 0xCC343A, dark: 0xFF5A5F)
     /// Work running in the background.
@@ -202,36 +218,41 @@ extension Font {
 /// How a thread's state shows in a row: what to say and in which colour.
 struct StatusLook {
     var label: String
+    /// The words' colour.
     var color: Color
     var symbol: String?
     var pulses: Bool
+    /// A dot's or an icon's colour when it isn't the words': plain ember for what needs you, whose
+    /// words take ember's ink (as on the Mac).
+    var mark: Color? = nil
+    var markColor: Color { mark ?? color }
 
     static func of(_ t: ThreadSummary) -> StatusLook? {
         if let needs = t.needs {
             switch needs.kind {
-            case .approval: return StatusLook(label: "Approval", color: Trek.approval, symbol: "hand.raised.fill", pulses: false)
-            case .question: return StatusLook(label: "Question", color: Trek.approval, symbol: "questionmark.bubble.fill", pulses: false)
-            case .plan: return StatusLook(label: "Plan", color: Trek.approval, symbol: "list.bullet.clipboard.fill", pulses: false)
+            case .approval: return StatusLook(label: "Approval", color: Trek.needsYou, symbol: "hand.raised.fill", pulses: false, mark: Trek.ember)
+            case .question: return StatusLook(label: "Question", color: Trek.needsYou, symbol: "questionmark.bubble.fill", pulses: false, mark: Trek.ember)
+            case .plan: return StatusLook(label: "Plan", color: Trek.needsYou, symbol: "list.bullet.clipboard.fill", pulses: false, mark: Trek.ember)
             // A pull request it opened is failing (its turn didn't): the Mac's "CI failed".
             case .failed where t.checks != nil && t.runState != .failed:
                 return StatusLook(label: "CI failed", color: Trek.failed, symbol: "xmark.circle.fill", pulses: false)
             case .failed: return StatusLook(label: "Failed", color: Trek.failed, symbol: "exclamationmark.triangle.fill", pulses: false)
-            case .limit: return StatusLook(label: "Paused", color: Trek.approval, symbol: "clock.fill", pulses: false)
+            case .limit: return StatusLook(label: "Paused", color: Trek.caution, symbol: "clock.fill", pulses: false)
             }
         }
         switch t.runState {
         case .working: return StatusLook(label: "Working", color: Trek.working, symbol: nil, pulses: true)
-        case .needsYou: return StatusLook(label: "Needs you", color: Trek.approval, symbol: "hand.raised.fill", pulses: false)
+        case .needsYou: return StatusLook(label: "Needs you", color: Trek.needsYou, symbol: "hand.raised.fill", pulses: false, mark: Trek.ember)
         case .failed: return StatusLook(label: "Failed", color: Trek.failed, symbol: "exclamationmark.triangle.fill", pulses: false)
-        case .idle: return t.cutShort == nil ? nil : StatusLook(label: "Interrupted", color: Trek.approval, symbol: "bolt.horizontal.circle", pulses: false)
+        case .idle: return t.cutShort == nil ? nil : StatusLook(label: "Interrupted", color: Trek.needsYou, symbol: "bolt.horizontal.circle", pulses: false, mark: Trek.ember)
         }
     }
 }
 
 extension Access {
-    /// The chip icon's tint, as on the Mac: muted, but amber for full access.
+    /// The chip icon's tint: muted, but the primary ink for full access (its words say which).
     var tint: Color? {
-        self == .fullAccess ? Trek.approval : nil
+        self == .fullAccess ? Trek.caution : nil
     }
 }
 

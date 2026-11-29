@@ -1,5 +1,6 @@
 //! Trek's semantic colors beyond the GPUI Kit theme tokens: run-state beacons and hand-holding tints.
-//! "Color only for act now / in motion / broken" — everything else uses muted theme tokens.
+//! Ember for what needs you and the one main action, red for what broke, emerald for what's done;
+//! work in progress moves rather than changes colour, and everything else uses muted theme tokens.
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::{App, Global, Hsla, rgb};
@@ -14,25 +15,37 @@ fn pick(cx: &App, (night, paper): (u32, u32)) -> Hsla {
     }
 }
 
-// (Night, Paper). The status colours double as small text (card states, warnings, diff counts),
-// so their Paper values are dark enough to read on Paper's tinted surfaces (`tests`).
-const EMBER: (u32, u32) = (0xFF7A3D, 0xE85D1F);
-const AMBER: (u32, u32) = (0xFFB020, 0x976300);
+// (Night, Paper). The status colours double as small text (card states, diff counts), so their
+// Paper values are dark enough to read on Paper's tinted surfaces (`tests`).
+//
+// One colour, one meaning (docs/COLOUR.md): ember is "needs you" (an approval, a question, a plan
+// to review, a cut-off turn) and the one main action on a screen (Send, "Approve and start"),
+// and nothing else. Work in progress is neutral and moves; a warning that doesn't need the user
+// yet is neutral ink with its words or icon; red is what broke. There is no amber.
+
+/// Ember, the site's values (`site/DESIGN.md`): marks and fills. No theme changes it.
+const EMBER: (u32, u32) = (0xFF7A3D, 0xEE5A24);
+/// Ember under the pointer.
+const EMBER_HOVER: (u32, u32) = (0xFF8A52, 0xF26A37);
+/// Text and icons on an ember fill.
+const ON_EMBER: (u32, u32) = (0x1D1A2C, 0x1F1714);
+/// "ember-ink": ember as body-size text and links. Paper's ember is 3.1:1 on Paper's surfaces,
+/// short of AA, so text takes a deeper shade of the same hue (4.7:1 on the darkest of them);
+/// Night's ember reads as it is.
+const EMBER_INK: (u32, u32) = (0xFF7A3D, 0xC23F0F);
 const INDIGO: (u32, u32) = (0x8B8CFF, 0x5B5BD6);
 const EMERALD: (u32, u32) = (0x3FCF8E, 0x177D4E);
 const RED: (u32, u32) = (0xFF5A5F, 0xCC343A);
 const SKY: (u32, u32) = (0x5AA9FF, 0x2B6CC4);
-/// Windows' accent (Fluent blue): the composer's send and voice ✓ buttons there, and its one
-/// accent elsewhere. A Mac's send wears ember, its one accent.
-const SEND: (u32, u32) = (0x3D6EEB, 0x2A5FE4);
 /// A `/` command or skill accepted into the composer: plain blue text (its ghost completion is
 /// the same blue, faded).
 const TOKEN: (u32, u32) = (0x86ABF5, 0x3E6DC2);
-/// Links in agent answers: ember, a shade darker on Paper so it reads as body-size text.
-pub const LINK: (u32, u32) = (0xFF7A3D, 0xC2410C);
+/// Links in agent answers: ember-ink.
+pub const LINK: (u32, u32) = EMBER_INK;
 
-/// A Trek theme's accent and the ink drawn on it (`trek_core::themes`), which Trek's own accents
-/// take while the theme is in use: the working beacon, links in answers, and the send button.
+/// A Trek theme's accent and the ink drawn on it (`trek_core::themes`). It tints links, selection
+/// and the marks of what's chosen while the theme is in use; never "needs you" or the main
+/// button, which stay ember in every theme.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Accent {
     pub accent: Hsla,
@@ -65,23 +78,26 @@ pub fn theme_accent(cx: &App) -> Option<Accent> {
     }
 }
 
+/// Ember as a mark (a dot, an icon, a border): "needs you" or the main action. The same in every
+/// theme.
 pub fn ember(cx: &App) -> Hsla {
-    if let Some(a) = theme_accent(cx) {
-        return a.accent;
-    }
     pick(cx, EMBER)
 }
-/// Ember as a fill under [`on_ember`] text (a count badge, a small button): the theme's primary
-/// fill, which on Paper is a shade deeper than the ember of marks so white reads on it; a theme
-/// with its own accent brings it.
+/// Ember as a fill under [`on_ember`] text (the main button, a count of what needs you).
 pub fn ember_fill(cx: &App) -> Hsla {
-    if let Some(a) = theme_accent(cx) {
-        return a.accent;
-    }
-    cx.theme().primary
+    pick(cx, EMBER)
 }
-pub fn amber(cx: &App) -> Hsla {
-    pick(cx, AMBER)
+/// An ember fill under the pointer.
+pub fn ember_hover(cx: &App) -> Hsla {
+    pick(cx, EMBER_HOVER)
+}
+/// The ink on an [`ember_fill`]: dark in both modes (white on ember is under 3.5:1 in each).
+pub fn on_ember(cx: &App) -> Hsla {
+    pick(cx, ON_EMBER)
+}
+/// Ember as words ("Needs you", "Interrupted", a link): ember-ink.
+pub fn ember_ink(cx: &App) -> Hsla {
+    pick(cx, EMBER_INK)
 }
 pub fn indigo(cx: &App) -> Hsla {
     pick(cx, INDIGO)
@@ -95,37 +111,34 @@ pub fn red(cx: &App) -> Hsla {
 pub fn sky(cx: &App) -> Hsla {
     pick(cx, SKY)
 }
-/// The send button's fill, and the accent wherever Trek wears one beside it: one accent on screen,
-/// ember on a Mac (as the plan card's "Approve and start"), Fluent blue on Windows; a theme with
-/// an accent of its own brings it.
+/// The send button's fill, and the one main action beside it ("Approve and start", Allow): ember,
+/// on every platform and in every theme.
 pub fn send(cx: &App) -> Hsla {
-    if let Some(a) = theme_accent(cx) {
-        return a.accent;
-    }
-    if cfg!(windows) {
-        pick(cx, SEND)
-    } else {
-        ember_fill(cx)
-    }
+    ember_fill(cx)
 }
-/// The glyph on a [`send`] fill: white on Windows' blue, the ink for ember on a Mac, or the
-/// theme's ink for its accent.
+/// The glyph on a [`send`] fill.
 pub fn on_send(cx: &App) -> Hsla {
-    match theme_accent(cx) {
-        Some(a) => a.on_accent,
-        None if cfg!(windows) => gpui_kit::white(),
-        None => on_ember(cx),
-    }
+    on_ember(cx)
 }
-/// The ink on an [`ember`] fill (a button, a count badge): the theme's own primary text, which is
-/// dark on Night (white on its ember is 2.6:1) and white on Paper; a theme with its own accent
-/// brings its ink.
-pub fn on_ember(cx: &App) -> Hsla {
-    theme_accent(cx).map_or(cx.theme().primary_foreground, |a| a.on_accent)
+/// What's chosen or in focus (the active tab's line, a selected row's mark, a drop target): the
+/// theme's accent when it has one, otherwise the ink. Never ember: ember is for what needs you.
+pub fn accent(cx: &App) -> Hsla {
+    theme_accent(cx).map_or(cx.theme().foreground, |a| a.accent)
+}
+/// The ink on an [`accent`] fill (a count badge that isn't "needs you").
+pub fn on_accent(cx: &App) -> Hsla {
+    theme_accent(cx).map_or(cx.theme().background, |a| a.on_accent)
+}
+/// A warning that doesn't need the user yet (a context window three quarters full, a missing
+/// folder, a modified file): the ink, with its words or icon saying what it is. Red is for what
+/// broke; ember only once it needs them.
+pub fn caution(cx: &App) -> Hsla {
+    cx.theme().foreground
 }
 pub fn token(cx: &App) -> Hsla {
     pick(cx, TOKEN)
 }
+/// Links: ember-ink, or the theme's accent.
 pub fn link(cx: &App) -> Hsla {
     if let Some(a) = theme_accent(cx) {
         return a.accent;
@@ -135,15 +148,15 @@ pub fn link(cx: &App) -> Hsla {
 
 /// Categorical hues for chart series, in a fixed order that keeps neighbours apart for
 /// colour-blind readers (checked for adjacent-pair ΔE ≥ 8 under deutan/protan/tritan
-/// simulation). Paper's emerald and amber are a step lighter than their text colours: these
-/// are marks, never text.
+/// simulation: `tests`). No ember and no amber: a series is never "needs you". Paper's emerald is
+/// a step lighter than its text colour: these are marks, never text.
 const SERIES: [(u32, u32); 6] = [
     (0x5AA9FF, 0x2B6CC4),
-    (0xFF7A3D, 0xE85D1F),
+    (0xF472B6, 0xDB2777),
     (0x3FCF8E, 0x1F9D63),
     (0x8B8CFF, 0x5B5BD6),
-    (0xFFB020, 0xB07800),
-    (0xF472B6, 0xDB2777),
+    (0xA3E635, 0x5F8A0E),
+    (0xC084FC, 0x9333EA),
 ];
 
 /// Series `ix`'s mark colour (the order repeats past six; the schema allows no more).
@@ -151,13 +164,19 @@ pub fn series(ix: usize, cx: &App) -> Hsla {
     pick(cx, SERIES[ix % SERIES.len()])
 }
 
-/// A thread at work (its turn running, or waiting on its sub-agents): ember, in every mode.
+/// A thread at work (its turn running, or waiting on its sub-agents): the ink, never ember. Its
+/// mark moves (a turning loader) to say so; colour stays for what needs the user.
 pub fn working(cx: &App) -> Hsla {
+    cx.theme().foreground
+}
+/// A thread waiting on the user (an approval, a question, a plan, a cut-off turn): ember, in every
+/// mode and every theme. As words, [`needs_you_text`].
+pub fn needs_you(cx: &App) -> Hsla {
     ember(cx)
 }
-/// A thread waiting on the user (an approval, a question, a plan): amber, in every mode.
-pub fn needs_you(cx: &App) -> Hsla {
-    amber(cx)
+/// "Needs you" as words ("Waiting for approval", "Interrupted"): ember-ink.
+pub fn needs_you_text(cx: &App) -> Hsla {
+    ember_ink(cx)
 }
 /// A thread whose turn failed: red, in every mode.
 pub fn failed(cx: &App) -> Hsla {
@@ -293,12 +312,11 @@ mod tests {
         let surfaces = paper_surfaces();
         assert_eq!(surfaces.len(), 4);
         for (name, (_, paper)) in [
-            ("amber", AMBER),
+            ("ember-ink", EMBER_INK),
             ("indigo", INDIGO),
             ("emerald", EMERALD),
             ("red", RED),
             ("sky", SKY),
-            ("link", LINK),
             ("token", TOKEN),
         ] {
             for bg in &surfaces {
@@ -342,29 +360,132 @@ mod tests {
     }
 
     #[test]
-    fn the_ink_on_night_s_ember_is_dark_not_white() {
-        // `on_ember` is the theme's primary text: white on Night's ember is 2.6:1, so it must not
-        // be white there (the editor's Keep and the count badges once drew white).
-        let ink = colour("Trek Night", "primary.foreground");
-        let c = contrast(ink, EMBER.0);
-        assert!(c >= 4.5, "Night's text on ember is {c:.2}:1");
-        assert!(contrast(0xFFFFFF, EMBER.0) < 4.5);
+    fn ember_is_the_site_s_ember_in_every_place_that_draws_it() {
+        // site/DESIGN.md is the source; the theme file's main-button tokens follow it.
+        let design = include_str!("../../../site/DESIGN.md");
+        for (key, value) in [
+            ("ember", EMBER.1),
+            ("ember-hover", EMBER_HOVER.1),
+            ("on-ember", ON_EMBER.1),
+            ("ember-night", EMBER.0),
+            ("ember-hover-night", EMBER_HOVER.0),
+            ("on-ember-night", ON_EMBER.0),
+        ] {
+            let line = format!("  {key}: \"#{value:06X}\"");
+            assert!(design.contains(&line), "site/DESIGN.md has no {line}");
+        }
+        for (name, pick) in [
+            ("Trek Night", (|p: (u32, u32)| p.0) as fn((u32, u32)) -> u32),
+            ("Trek Paper", |p| p.1),
+        ] {
+            assert_eq!(colour(name, "primary.background"), pick(EMBER), "{name}");
+            assert_eq!(
+                colour(name, "primary.hover.background"),
+                pick(EMBER_HOVER),
+                "{name}"
+            );
+            assert_eq!(colour(name, "primary.foreground"), pick(ON_EMBER), "{name}");
+        }
     }
 
     #[test]
-    fn text_on_an_ember_fill_reads_in_each_theme() {
-        // `ember_fill` is the theme's primary fill and `on_ember` its primary text. On Paper the
-        // ember of marks is too light for white (3.5:1), so fills under text take the deeper one.
-        for name in ["Trek Night", "Trek Paper"] {
-            let c = contrast(
-                colour(name, "primary.foreground"),
-                colour(name, "primary.background"),
-            );
-            assert!(c >= 4.5, "{name}: text on its ember fill is {c:.2}:1");
+    fn ember_text_reads_where_it_sits() {
+        // Ember fills carry their ink at AA in both modes.
+        for fill in [EMBER, EMBER_HOVER] {
+            assert!(contrast(fill.0, ON_EMBER.0) >= 4.5, "Night #{:06X}", fill.0);
+            assert!(contrast(fill.1, ON_EMBER.1) >= 4.5, "Paper #{:06X}", fill.1);
         }
+        // Paper's ember is too light for body text, which is why ember-ink exists.
         assert!(
-            contrast(0xFFFFFF, EMBER.1) < 4.5,
-            "why marks and fills differ"
+            paper_surfaces()
+                .iter()
+                .any(|bg| contrast(EMBER.1, *bg) < 4.5)
         );
+        // Night's ember-ink is its ember, and reads on Night's surfaces.
+        assert_eq!(EMBER_INK.0, EMBER.0);
+        for key in ["background", "sidebar.background", "muted.background"] {
+            let c = contrast(EMBER_INK.0, colour("Trek Night", key));
+            assert!(c >= 4.5, "ember on Night {key}: {c:.2}:1");
+        }
+    }
+
+    /// CIELAB of `c` as a colour-blind reader of `kind` sees it (Machado 2009, severity 1).
+    fn seen(c: u32, kind: usize) -> [f64; 3] {
+        const M: [[[f64; 3]; 3]; 4] = [
+            [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
+            [
+                [0.367322, 0.860646, -0.227968],
+                [0.280085, 0.672501, 0.047413],
+                [-0.011820, 0.042940, 0.968881],
+            ],
+            [
+                [0.152286, 1.052583, -0.204868],
+                [0.114503, 0.786281, 0.099216],
+                [-0.003882, -0.048116, 1.051998],
+            ],
+            [
+                [1.255528, -0.076749, -0.178779],
+                [-0.078411, 0.930809, 0.147602],
+                [0.004733, 0.691367, 0.303900],
+            ],
+        ];
+        let lin = |v: u32| {
+            let v = (v & 255) as f64 / 255.;
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        let rgb = [lin(c >> 16), lin(c >> 8), lin(c)];
+        let m = M[kind];
+        let [r, g, b] = [0, 1, 2]
+            .map(|i| (m[i][0] * rgb[0] + m[i][1] * rgb[1] + m[i][2] * rgb[2]).clamp(0., 1.));
+        let (x, y, z) = (
+            0.4124 * r + 0.3576 * g + 0.1805 * b,
+            0.2126 * r + 0.7152 * g + 0.0722 * b,
+            0.0193 * r + 0.1192 * g + 0.9505 * b,
+        );
+        let f = |t: f64| {
+            if t > 0.008856 {
+                t.cbrt()
+            } else {
+                7.787 * t + 16. / 116.
+            }
+        };
+        let (fx, fy, fz) = (f(x / 0.95047), f(y), f(z / 1.08883));
+        [116. * fy - 16., 500. * (fx - fy), 200. * (fy - fz)]
+    }
+
+    #[test]
+    fn chart_series_stay_apart_for_colour_blind_readers_and_wear_no_ember() {
+        for pick in [(|p: (u32, u32)| p.0) as fn((u32, u32)) -> u32, |p| p.1] {
+            for pair in SERIES.windows(2) {
+                for kind in 0..4 {
+                    let (a, b) = (seen(pick(pair[0]), kind), seen(pick(pair[1]), kind));
+                    let de = a
+                        .iter()
+                        .zip(b)
+                        .map(|(x, y)| (x - y).powi(2))
+                        .sum::<f64>()
+                        .sqrt();
+                    assert!(
+                        de >= 8.,
+                        "{:06X} beside {:06X}: ΔE {de:.1}",
+                        pick(pair[0]),
+                        pick(pair[1])
+                    );
+                }
+            }
+        }
+        assert!(SERIES.iter().all(|s| *s != EMBER && *s != EMBER_INK));
+    }
+
+    #[test]
+    fn white_never_sits_on_ember() {
+        // White on ember is short of AA in both modes, so the ink on ember is dark in both (the
+        // editor's Keep and the count badges once drew white).
+        assert!(contrast(0xFFFFFF, EMBER.0) < 4.5);
+        assert!(contrast(0xFFFFFF, EMBER.1) < 4.5);
     }
 }

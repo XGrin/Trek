@@ -88,7 +88,7 @@ struct NewThreadSheet: View {
                         .resizable()
                         .scaledToFit()
                         .frame(width: 50, height: 50)
-                        .shadow(color: Color(hex: 0xFF8A3D).opacity(0.45), radius: 18)
+                        .shadow(color: Color(hex: 0xFF7A3D).opacity(0.45), radius: 18)
                         .accessibilityHidden(true)
                     Text("What are we building?")
                         .font(.ui(size: 28, weight: .semibold))
@@ -101,7 +101,7 @@ struct NewThreadSheet: View {
                     if let why = cantStart {
                         Label(why, systemImage: "wifi.exclamationmark")
                             .font(.ui(.footnote))
-                            .foregroundStyle(Trek.approval)
+                            .foregroundStyle(Trek.caution)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 24)
                     }
@@ -175,14 +175,14 @@ struct NewThreadSheet: View {
                 Button(action: start) {
                     Group {
                         if uploading {
-                            ProgressView().tint(Trek.background).controlSize(.small)
+                            ProgressView().tint(Trek.onEmber).controlSize(.small)
                         } else {
                             Image(systemName: "arrow.up").font(.system(size: 16, weight: .bold))
                         }
                     }
-                    .foregroundStyle(Trek.background)
+                    .foregroundStyle(Trek.onEmber)
                     .frame(width: 36, height: 36)
-                    .background(Circle().fill(empty || cantStart != nil ? Trek.muted.opacity(0.35) : Trek.foreground))
+                    .background(Circle().fill(empty || cantStart != nil ? Trek.muted.opacity(0.35) : Trek.ember))
                 }
                 .buttonStyle(.pressRound)
                 .disabled(empty || sending || cantStart != nil)

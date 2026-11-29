@@ -513,12 +513,14 @@ impl ProjectLook {
 pub fn project_hue(name: &str, color: Option<u16>) -> f32 {
     match color {
         Some(deg) => (deg % 360) as f32 / 360.,
+        // From the name, never in ember's neighbourhood (10° to 55°), which means "needs you": a
+        // hue there turns to the opposite side of the wheel, and every other stays as it was.
         None => {
-            (name
+            let h = name
                 .bytes()
                 .fold(5381u32, |h, b| h.wrapping_mul(33) ^ b as u32)
-                % 360) as f32
-                / 360.
+                % 360;
+            (if (10..=55).contains(&h) { h + 180 } else { h }) as f32 / 360.
         }
     }
 }
@@ -530,11 +532,10 @@ pub fn project_ink(hue: f32, dark: bool) -> Hsla {
 }
 
 /// The colours a project can be given in its settings, by hue: picked to stay apart from each
-/// other and readable in both themes.
+/// other and readable in both themes. No orange or amber: a badge in ember's neighbourhood would
+/// read as "needs you" (a project given one before keeps it).
 pub const PROJECT_COLORS: &[(&str, u16)] = &[
     ("Red", 0),
-    ("Orange", 24),
-    ("Amber", 42),
     ("Green", 135),
     ("Teal", 172),
     ("Blue", 212),
@@ -1286,7 +1287,7 @@ pub fn check_row(
     cx: &App,
 ) -> Stateful<Div> {
     let theme = cx.theme();
-    let ember = crate::palette::ember(cx);
+    let accent = crate::palette::accent(cx);
     h_flex()
         .id(id)
         .gap(px(8.))
@@ -1300,7 +1301,7 @@ pub fn check_row(
                 .rounded(px(radius::TAG))
                 .border_1()
                 .border_color(if on {
-                    ember
+                    accent
                 } else {
                     theme.foreground.opacity(0.3)
                 })
@@ -1309,7 +1310,7 @@ pub fn check_row(
                 .justify_center()
                 .when(on, |el| {
                     // scale: ok, the box's mark, a glyph
-                    el.child(div().size(px(7.)).rounded(px(1.)).bg(ember))
+                    el.child(div().size(px(7.)).rounded(px(1.)).bg(accent))
                 }),
         )
         .child(label.into())

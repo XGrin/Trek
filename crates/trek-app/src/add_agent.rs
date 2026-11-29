@@ -220,7 +220,7 @@ impl AddAgentSheet {
                 .child("Checking…")
                 .into_any_element(),
             (_, false, Some(_)) => div()
-                .text_color(palette::amber(cx))
+                .text_color(palette::caution(cx))
                 .child("Offline")
                 .into_any_element(),
             (Some(r), false, None) if r.fetched_at > 0 => div()

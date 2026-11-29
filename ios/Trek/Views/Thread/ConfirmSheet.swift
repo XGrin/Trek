@@ -147,7 +147,7 @@ private struct CheckToggle: ToggleStyle {
             HStack(spacing: 10) {
                 Image(systemName: configuration.isOn ? "checkmark.square.fill" : "square")
                     .font(.system(size: 18))
-                    .foregroundStyle(configuration.isOn ? Trek.ember : Trek.muted)
+                    .foregroundStyle(configuration.isOn ? Trek.accent : Trek.muted)
                 configuration.label.foregroundStyle(Trek.foreground)
             }
             .contentShape(Rectangle())

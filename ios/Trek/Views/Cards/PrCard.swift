@@ -153,7 +153,7 @@ struct PrCard: View {
         switch card.phase {
         case .conflicted:
             CardDivider()
-            CardOutcome(tile: ("triangle-alert", .amber), title: card.conflictsTitle, detail: "The same lines changed on \(base)",
+            CardOutcome(tile: ("triangle-alert", .caution), title: card.conflictsTitle, detail: "The same lines changed on \(base)",
                         inline: nil) {
                 CardFlow(spacing: 6, lineSpacing: 6) {
                     ForEach(card.resolved.prefix(4), id: \.self) { ConflictChip(path: $0, resolved: true) }

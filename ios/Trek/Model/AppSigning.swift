@@ -11,7 +11,7 @@ nonisolated enum AppSigning {
         return expiry(inProfile: data)
     }()
 
-    /// Under this long left, About says so in amber: the Mac's updater should have renewed it by now.
+    /// Under this long left, About says so in full ink: the Mac's updater should have renewed it by now.
     static let soon: TimeInterval = 2 * 86_400
 
     /// The profile's `ExpirationDate`. A profile is a signed envelope with the plist inside it as

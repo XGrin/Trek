@@ -72,11 +72,11 @@ struct LookTests {
     /// As docs/MOBILE.md shows it.
     private static let journalSnapshot = """
     {"type":"snapshot","threads":[],"projects":[],"agents":[],
-     "look":{"theme":{"id":"journal","name":"Journal","description":"Warm paper, the conversation set in a serif, terracotta accents.",
+     "look":{"theme":{"id":"journal","name":"Journal","description":"Warm paper, the conversation set in a serif, olive-ink accents.",
                       "mode":"light","ui_font":"sans","conversation_font":"serif","ui_size":15.0,"conversation_size":16.0,
                       "corners":1.25,"density":"roomy","motion":"calm",
-                      "dark":{"accent":"#E0895AFF","window":"#14110EFF","text":"#ECE4D8FF"},
-                      "light":{"accent":"#B0552CFF","on_accent":"#FFFFFFFF","window":"#FBF8F2FF"}},
+                      "dark":{"accent":"#B7C77EFF","window":"#14110EFF","text":"#ECE4D8FF"},
+                      "light":{"accent":"#56692AFF","on_accent":"#FFFFFFFF","window":"#FBF8F2FF"}},
              "background":"builtin:paintings/matterhorn","placement":"chat","dim":0.5}}
     """
 
@@ -92,7 +92,7 @@ struct LookTests {
         #expect(look.uiSize == 15 && look.conversationSize == 16)
         #expect(look.density == .roomy && look.motion == .calm && look.mode == .light)
         #expect(look.corners == 1.25)
-        #expect(look.light.accent == 0xB0552CFF)
+        #expect(look.light.accent == 0x56692AFF)
         // `on_accent` comes through the decoder's snake_case conversion of a dictionary's keys.
         #expect(look.light.onAccent == 0xFFFFFFFF)
         #expect(look.dark.window == 0x14110EFF)
@@ -158,8 +158,11 @@ struct LookTests {
         let c = LookColors(.trek)
         #expect(c.background.light == 0xFFFFFF && c.background.dark == 0x0A0A0B)
         #expect(c.foreground.light == 0x1A1A1C && c.foreground.dark == 0xE4E4E7)
-        #expect(c.ember.light == 0xE85D1F && c.ember.dark == 0xFF7A3D)
-        #expect(c.link.light == 0xC2410C)
+        #expect(c.ember.light == 0xEE5A24 && c.ember.dark == 0xFF7A3D)
+        #expect(c.onEmber.light == 0x1F1714 && c.onEmber.dark == 0x1D1A2C)
+        #expect(c.emberInk.light == 0xC23F0F && c.emberInk.dark == 0xFF7A3D)
+        #expect(c.accent.light == 0x1A1A1C && c.accent.dark == 0xE4E4E7)
+        #expect(c.link.light == 0xC23F0F)
         #expect(c.grouped.light == 0xF6F5F3 && c.grouped.dark == 0x0A0A0B)
     }
 
@@ -170,7 +173,16 @@ struct LookTests {
         #expect(c.grouped.dark == 0x0B0D0C, "and on the window in dark")
         #expect(c.surface.dark == 0x151A18 && c.elevated.dark == 0x121615 && c.border.dark == 0x222A26)
         #expect(c.foreground.dark == 0xD4DDD7 && c.muted.dark == 0x7C8A82)
-        #expect(c.ember.dark == 0x6BDB9A && c.link.dark == 0x6BDB9A && c.onEmber.dark == 0x06140C)
+        #expect(c.accent.dark == 0x6BDB9A && c.link.dark == 0x6BDB9A && c.onAccent.dark == 0x06140C)
+    }
+
+    @Test func noLookRepaintsWhatNeedsYouOrTheMainButton() {
+        for look in Look.builtIn {
+            let c = LookColors(look)
+            #expect(c.ember.light == 0xEE5A24 && c.ember.dark == 0xFF7A3D, "\(look.id)")
+            #expect(c.onEmber.light == 0x1F1714 && c.onEmber.dark == 0x1D1A2C, "\(look.id)")
+            #expect(c.emberInk.light == 0xC23F0F && c.emberInk.dark == 0xFF7A3D, "\(look.id)")
+        }
     }
 
     @Test func anAccentWithoutTextOnItGetsTextThatReads() {
@@ -178,8 +190,9 @@ struct LookTests {
         look.dark = Look.Palette(accent: 0xFFE066FF)
         look.light = Look.Palette(accent: 0x1F4E99FF)
         let c = LookColors(look)
-        #expect(c.onEmber.dark == 0x111111)
-        #expect(c.onEmber.light == 0xFFFFFF)
+        #expect(c.onAccent.dark == 0x111111)
+        #expect(c.onAccent.light == 0xFFFFFF)
+        #expect(c.ember.dark == 0xFF7A3D && c.onEmber.dark == 0x1D1A2C, "ember stays Trek's")
         // What it leaves out stays Trek's.
         #expect(c.background.dark == 0x0A0A0B)
     }

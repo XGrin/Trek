@@ -137,14 +137,15 @@ nonisolated enum Breath {
 }
 
 /// "Working", "Approval", "Question"… as the Mac's sidebar shows a thread's state: a dot (breathing
-/// while it works) and the word, both in Trek's status colour.
+/// while it works) and the word, both in Trek's status colour: ember for what needs you, the
+/// secondary ink (breathing) for working.
 struct StatusPill: View {
     var look: StatusLook
     var compact = false
 
     var body: some View {
         HStack(spacing: 6) {
-            BeaconDot(color: look.color, pulses: look.pulses, size: 7)
+            BeaconDot(color: look.markColor, pulses: look.pulses, size: 7)
             if !compact {
                 Text(look.label).font(.ui(.footnote).weight(.medium))
             }

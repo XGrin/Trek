@@ -15,11 +15,20 @@
   --fg: #e4e4e7;
   --fg-strong: #ededef;
   --muted: #8b8b94;
-  --accent: #ff7a3d;
-  --on-accent: #160a04;
-  --link: #ff8e57;
+  /* Ember, the same in every look: what needs you and the one main button. A look's accent
+     (--accent, --link) tints links, selection and chosen marks, never these. */
+  --ember: #ff7a3d;
+  --ember-hover: #ff8a52;
+  --on-ember: #1d1a2c;
+  --ember-ink: #ff7a3d;
+  --needs-you: var(--ember-ink);
+  /* Working is neutral, said with motion; a warning that can wait is ink, its words say what. */
+  --working: var(--muted);
+  --caution: var(--fg);
+  --accent: #e4e4e7;
+  --on-accent: #0a0a0b;
+  --link: #ff7a3d;
   --danger: #d93a3f;
-  --approval: #ffb020;
   --plan: #8b8cff;
   --done: #3fcf8e;
   --failed: #ff5a5f;
@@ -49,10 +58,14 @@
   --fg: #1a1a1c;
   --fg-strong: #1a1a1c;
   --muted: #6e6c68;
-  --accent: #e85d1f;
+  --ember: #ee5a24;
+  --ember-hover: #f26a37;
+  --on-ember: #1f1714;
+  /* Ember as words: plain ember is 3.1:1 on white, this is 4.7:1. */
+  --ember-ink: #c23f0f;
+  --accent: #1a1a1c;
   --on-accent: #ffffff;
-  --link: #c84f17;
-  --approval: #976300;
+  --link: #c23f0f;
   --plan: #5b5bd6;
   --done: #177d4e;
   --failed: #cc343a;
@@ -253,9 +266,18 @@ a {
 }
 
 .btn.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
+  background: var(--ember);
+  border-color: var(--ember);
+  color: var(--on-ember);
+}
+
+.btn.primary:hover,
+.send:hover:not([disabled]):not(.stop) {
+  background: var(--ember-hover);
+}
+
+.fab:hover {
+  opacity: 0.9;
 }
 
 .btn.danger {
@@ -409,9 +431,14 @@ textarea.input {
   white-space: nowrap;
 }
 
-.badge.approval {
-  color: var(--approval);
-  background: color-mix(in srgb, var(--approval) 14%, transparent);
+.badge.needs {
+  color: var(--needs-you);
+  background: color-mix(in srgb, var(--ember) 14%, transparent);
+}
+
+.badge.caution {
+  color: var(--caution);
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
 }
 
 .badge.plan {
@@ -430,8 +457,18 @@ textarea.input {
 }
 
 .badge.working {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--working);
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
+}
+
+/* Working says so with motion, not a hue. */
+.badge.working::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulse 1.4s ease-in-out infinite;
 }
 
 .badge.sky {
@@ -451,8 +488,12 @@ textarea.input {
   background: var(--done);
 }
 
+.dot.needs {
+  background: var(--ember);
+}
+
 .dot.connecting {
-  background: var(--approval);
+  background: var(--caution);
   animation: pulse 1.2s ease-in-out infinite;
 }
 
@@ -462,16 +503,16 @@ textarea.input {
 }
 
 .dot.working {
-  background: var(--accent);
+  background: var(--working);
   animation: pulse 1.4s ease-in-out infinite;
 }
 
-.dot.sky {
-  background: var(--sky);
+.dot.caution {
+  background: var(--caution);
 }
 
 .dot.unseen {
-  background: var(--accent);
+  background: var(--done);
 }
 
 @keyframes pulse {
@@ -501,7 +542,8 @@ textarea.input {
 @media (prefers-reduced-motion: reduce) {
   .spinner,
   .dot.connecting,
-  .dot.working {
+  .dot.working,
+  .badge.working::before {
     animation: none;
   }
 }
@@ -541,7 +583,7 @@ textarea.input {
 }
 
 .banner.warn {
-  border-color: color-mix(in srgb, var(--approval) 45%, transparent);
+  border-color: color-mix(in srgb, var(--caution) 30%, transparent);
 }
 
 .banner.bad {
@@ -628,7 +670,7 @@ textarea.input {
   height: 7px;
   margin-left: 6px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--done);
   vertical-align: middle;
 }
 
@@ -648,11 +690,15 @@ textarea.input {
 }
 
 .thread-line.needs {
-  color: var(--approval);
+  color: var(--needs-you);
 }
 
 .thread-line.failed {
   color: var(--failed);
+}
+
+.thread-line.caution {
+  color: var(--caution);
 }
 
 .thread-meta {
@@ -689,8 +735,9 @@ textarea.input {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: var(--accent);
-  color: var(--on-accent);
+  /* Ink, as the iPhone's New thread: on a list of what needs you, ember stays on those rows. */
+  background: var(--fg);
+  color: var(--bg);
   font-weight: 700;
   box-shadow: var(--shadow);
   z-index: 6;
@@ -952,7 +999,7 @@ textarea.input {
 }
 
 .notice.limit {
-  color: var(--approval);
+  color: var(--caution);
 }
 
 .turn-end {
@@ -978,7 +1025,7 @@ textarea.input {
 }
 
 .card.ask {
-  border-color: color-mix(in srgb, var(--approval) 50%, transparent);
+  border-color: color-mix(in srgb, var(--ember) 50%, transparent);
 }
 
 .card.plan {
@@ -1108,8 +1155,8 @@ textarea.input {
   border: 0;
   display: grid;
   place-items: center;
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--ember);
+  color: var(--on-ember);
   flex: none;
 }
 

@@ -1897,7 +1897,7 @@ impl CommandPalette {
                         .bottom(px(8.))
                         .w(px(2.))
                         .rounded_full()
-                        .bg(crate::palette::ember(cx)),
+                        .bg(crate::palette::accent(cx)),
                 )
             })
             .children(crate::fluent::selection_bar(selected, cx))

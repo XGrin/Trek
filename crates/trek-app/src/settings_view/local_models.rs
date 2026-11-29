@@ -141,7 +141,7 @@ impl SettingsView {
             let state = if !s.running {
                 Self::status_dot(muted.opacity(0.5), "Not running")
             } else if s.models.is_empty() {
-                Self::status_dot(crate::palette::amber(cx), "No models")
+                Self::status_dot(crate::palette::caution(cx), "No models")
             } else {
                 Self::status_dot(crate::palette::emerald(cx), "Ready")
             };

@@ -590,7 +590,7 @@ pub fn connect_panel(ws: &Entity<Workspace>, cx: &App) -> Option<AnyElement> {
     } else if failed {
         Icon::new(IconName::TriangleAlert)
             .size(px(18.))
-            .text_color(crate::palette::amber(cx))
+            .text_color(crate::palette::caution(cx))
             .into_any_element()
     } else {
         crate::ui::agent_logo(&agent, px(22.), cx)

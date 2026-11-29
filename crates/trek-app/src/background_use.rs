@@ -602,7 +602,8 @@ impl Render for Pip {
             .background
             .opacity(if fluent::WINDOWS { 1. } else { 0.94 });
         let live = crate::palette::emerald(cx);
-        let accent = theme.primary;
+        // The agent's pointer and clicks: work in progress, so the accent (the ink), not ember.
+        let accent = crate::palette::accent(cx);
         let Some(s) = m.current() else {
             return div().size_full().into_any_element();
         };
@@ -622,8 +623,9 @@ impl Render for Pip {
             .unwrap_or_default();
         let model = self.model.clone();
         let waiting = s.waiting();
+        // Waiting for the user to leave the app it needs: ember.
         let live = if waiting {
-            crate::palette::amber(cx)
+            crate::palette::needs_you(cx)
         } else {
             live
         };

@@ -1,14 +1,14 @@
 import SwiftUI
 
 /// On a turn's footer, as the Mac's: the turn ran the project's verification CLI. "Verified" in
-/// green when its last run passed, "Verification failed" in amber when not; a tap says what ran.
+/// green when its last run passed, "Verification failed" in ink (its triangle and words say so) when not; a tap says what ran.
 struct VerifiedBadge: View {
     var verification: Verification
     /// Where the footer is crowded (the latest turn, with its actions out): the mark only.
     var compact = false
     @State private var showing = false
 
-    private var color: Color { verification.passed ? Trek.done : Trek.approval }
+    private var color: Color { verification.passed ? Trek.done : Trek.caution }
     private var word: String { verification.passed ? "Verified" : "Verification failed" }
 
     var body: some View {

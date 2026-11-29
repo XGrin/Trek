@@ -151,7 +151,8 @@ extension LinkedThreadState {
     var color: Color {
         switch self {
         case .working: Trek.working
-        case .needsApproval, .paused: Trek.approval
+        case .needsApproval: Trek.needsYou
+        case .paused: Trek.caution
         case .finished: Trek.done
         case .failed: Trek.failed
         }

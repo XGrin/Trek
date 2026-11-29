@@ -56,8 +56,8 @@ from the card); act on it as on any message, then show the card again with the n
 - One card per answer, then a sentence or two of prose with the takeaway ("PR #128 is open, but
   main moved on: Lena's key rotation changed the same lines in auth.ts and middleware.ts").
 - No external scripts or fonts; it stays well under 200 KB.
-- It styles itself with Trek's `--trek-*` variables (blue is yours, teal a teammate's, amber a
-  conflict, green ready, purple merged), so it fits Night and Paper.
+- It styles itself with Trek's `--trek-*` variables (blue is yours, teal a teammate's, the plain
+  ink a conflict, green ready, purple merged; ember is Trek's "needs you", so a card doesn't use it), so it fits Night and Paper.
 - Its corners, flat resting card and opaque floating fills come from Trek's shape variables
   (`--trek-radius-control`, `--trek-radius-surface`, `--trek-radius-pill` and friends). Windows sets
   them; elsewhere they stay unset, so each `var()`'s fallback is the look. Keep the fallbacks, and
@@ -72,7 +72,7 @@ from the card); act on it as on any message, then show the card again with the n
 <title>Refresh sessions in the auth middleware</title>
 <style>
   body { padding: 4px 0 8px; }
-  .card { --you: var(--trek-info, #2f6be8); --other: #14a39a; --base: var(--trek-muted, #8a8a8a); --warn: var(--trek-warning, #c98a12); --ok: var(--trek-positive, #1f9d55); --merged: #8957e5;
+  .card { --you: var(--trek-info, #2f6be8); --other: #14a39a; --base: var(--trek-muted, #8a8a8a); --warn: var(--trek-warning, #57534e); --ok: var(--trek-positive, #1f9d55); --merged: #8957e5;
     position: relative; border: 1px solid var(--trek-border, #e5e5e5); border-radius: var(--trek-radius-surface, 16px); background: var(--trek-surface, #fff); color: var(--trek-fg, #1d1d1f); font-family: var(--trek-font, system-ui); font-size: 13.5px; }
   header { display: flex; align-items: baseline; gap: 8px; padding: 14px 16px 6px; }
   header .t { font-weight: 650; font-size: 15px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

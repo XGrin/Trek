@@ -37,7 +37,7 @@ pub fn pending_bar(
     let (added, removed) = review.totals();
     let theme = cx.theme();
     let muted = theme.muted_foreground;
-    let ember = palette::ember(cx);
+    let (ember, hover) = (palette::ember(cx), palette::ember_hover(cx));
     let kbd = |k: String, color: Hsla| div().text_size(px(text::META)).text_color(color).child(k);
     let link = |id: &'static str| {
         h_flex()
@@ -80,7 +80,7 @@ pub fn pending_bar(
                     .min_w_0()
                     .overflow_hidden()
                     .gap(px(5.))
-                    .child(div().text_color(ember).child("✦"))
+                    .child(div().text_color(palette::accent(cx)).child("✦"))
                     .child(
                         div()
                             .text_color(theme.foreground.opacity(0.85))
@@ -149,8 +149,8 @@ pub fn pending_bar(
                     .rounded(px(fluent::control(radius::CONTROL)))
                     .cursor_pointer()
                     .bg(ember)
-                    .text_color(cx.theme().primary_foreground)
-                    .hover(|s| s.opacity(0.9))
+                    .text_color(palette::on_ember(cx))
+                    .hover(move |s| s.bg(hover))
                     .child("Keep all")
                     .child(kbd(
                         crate::keys::localize("⌘↵").into_owned(),

@@ -220,7 +220,8 @@ private struct LookMini: View {
         let r = 10 * CGFloat(look.corners)
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 4) {
-                Circle().fill(col(c.ember)).frame(width: 5, height: 5)
+                // The look's own accent; the send button below is ember in every look.
+                Circle().fill(col(c.accent)).frame(width: 5, height: 5)
                 Capsule().fill(col(c.foreground).opacity(0.75)).frame(width: 26, height: 3)
             }
             Text("Aa")
@@ -536,7 +537,7 @@ private struct TextSample: View {
                 .environment(\.trekConversation, true)
             HStack(spacing: 6) {
                 StatusPill(look: StatusLook(label: "Working", color: Trek.working, symbol: nil, pulses: false))
-                StatusPill(look: StatusLook(label: "Approval", color: Trek.approval, symbol: "hand.raised.fill", pulses: false))
+                StatusPill(look: StatusLook(label: "Approval", color: Trek.needsYou, symbol: "hand.raised.fill", pulses: false))
             }
         }
         .padding(.vertical, 4)

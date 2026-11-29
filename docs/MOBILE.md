@@ -136,7 +136,7 @@ What `ios/Trek/Net/TrekClient.swift` does, as built:
   Mac. While pairing, a TLS connection that fails its handshake (e.g. the Mac only speaks plain) is
   reported and stopped; a paired Mac's failed handshake (one cut off as Trek restarts) is retried.
   The phone never downgrades by itself. Records paired before TLS existed have no pin and
-  keep using `ws://`; Settings shows them as **Unencrypted** in amber, connected TLS Macs as
+  keep using `ws://`; Settings shows them as **Unencrypted** with an open lock, connected TLS Macs as
   **Encrypted · pinned** with a lock and the short fingerprint.
 - **App Transport Security.** `NSAllowsArbitraryLoads` is gone. `NSAllowsLocalNetworking` covers
   LAN and tailnet IP addresses, `.local` and bare host names. One exception domain, `ts.net`
@@ -409,11 +409,11 @@ your Mac": the Trek theme in use, whole (a built-in, or the user's or an agent's
 changes. An older Mac has no `look` (the phone draws Trek's own look), and older phones ignore it.
 
 ```json
-"look":{"theme":{"id":"journal","name":"Journal","description":"Warm paper, the conversation set in a serif, terracotta accents.",
+"look":{"theme":{"id":"journal","name":"Journal","description":"Warm paper, the conversation set in a serif, olive-ink accents.",
                  "mode":"light","ui_font":"sans","conversation_font":"serif","ui_size":15.0,"conversation_size":16.0,
                  "corners":1.25,"density":"roomy","motion":"calm",
-                 "dark":{"accent":"#E0895AFF","window":"#14110EFF","text":"#ECE4D8FF"},
-                 "light":{"accent":"#B0552CFF","on_accent":"#FFFFFFFF","window":"#FBF8F2FF"}},
+                 "dark":{"accent":"#B7C77EFF","window":"#14110EFF","text":"#ECE4D8FF"},
+                 "light":{"accent":"#56692AFF","on_accent":"#FFFFFFFF","window":"#FBF8F2FF"}},
         "background":"builtin:paintings/matterhorn","placement":"chat","dim":0.5}
 ```
 
@@ -1516,7 +1516,8 @@ SwiftUI, iOS 26 (Liquid Glass), bundle id `dev.trek.TrekMobile`, no third-party 
 
 - **Threads** (home; the Mac app's word, used throughout the phone UI): large title, sections
   Pinned · Needs you · Working · Recent. Row: agent logo, title, status pill (Trek status colours:
-  working ember, approval amber, question indigo, plan violet, done-unseen emerald, failed red) or
+  ember for anything waiting on you (approval, question, plan, interrupted), working in the
+  secondary ink with a breathing dot, done-unseen emerald, failed red) or
   relative time; second line: project monogram in its hue, project name, branch, diff stat. Swipe
   to mark seen. Pull to refresh. Glass "New thread" pill (the tab view's bottom accessory) with
   "N working" count above the glass tab bar: Threads · Settings · Search. The list uses the hard

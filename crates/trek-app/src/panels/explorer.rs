@@ -135,7 +135,7 @@ impl GitMark {
 
     pub fn color(self, cx: &App) -> Hsla {
         match self {
-            GitMark::Modified => crate::palette::amber(cx),
+            GitMark::Modified => crate::palette::caution(cx),
             GitMark::Added | GitMark::Untracked => crate::palette::emerald(cx),
             GitMark::Deleted => crate::palette::red(cx),
         }
@@ -1204,7 +1204,7 @@ impl ExplorerPanel {
                             .flex_none()
                             .size(px(5.))
                             .rounded_full()
-                            .bg(crate::palette::amber(cx).opacity(0.8)),
+                            .bg(crate::palette::caution(cx).opacity(0.8)),
                     )
                 })
                 .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {

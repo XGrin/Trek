@@ -21,6 +21,7 @@ colors:
   line-night: "rgb(243 238 246 / 0.2)"
   stroke-night: "#EDE6F2"
   ember-night: "#FF7A3D"
+  ember-hover-night: "#FF8A52"
   on-ember-night: "#1D1A2C"
   raised-night: "#221F30"
 typography:

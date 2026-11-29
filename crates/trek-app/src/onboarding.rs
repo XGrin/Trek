@@ -798,7 +798,7 @@ impl Onboarding {
             .filter(|s| *s != Step::Welcome)
             .collect();
         let at = shown.iter().position(|s| *s == self.step).unwrap_or(0);
-        let ember = crate::palette::ember(cx);
+        let accent = crate::palette::accent(cx);
         v_flex()
             .w(px(COLUMN))
             .gap(px(10.))
@@ -808,7 +808,7 @@ impl Onboarding {
                     .children(shown.iter().enumerate().map(|(i, s)| {
                         let s = *s;
                         let color = if i == at {
-                            ember
+                            accent
                         } else if i < at {
                             theme.foreground.opacity(0.45)
                         } else {

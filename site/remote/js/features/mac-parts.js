@@ -67,7 +67,7 @@ export function AgentMark({ agent }) {
   return html`<span class="mac-agent" title=${agent?.name || ''} aria-hidden="true"><${Icon} name="bot" size="xs" /></span>`;
 }
 
-/** How much of a limit is used, in the Mac's colours (red from 90%, amber from 70%). */
+/** How much of a limit is used: red from 90%, full ink from 70%. */
 export function LimitBar({ percent }) {
   const p = Math.min(Math.max(Number(percent) || 0, 0), 100);
   return html`<div class="mac-limit-bar" aria-hidden="true"><span class=${usedTone(p)} style=${{ width: `${p}%`, opacity: p > 0 ? 1 : 0 }}></span></div>`;

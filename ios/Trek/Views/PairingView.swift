@@ -18,7 +18,7 @@ struct PairingView: View {
                             .resizable()
                             .scaledToFit()
                             .frame(width: 72, height: 72)
-                            .shadow(color: Color(hex: 0xFF8A3D).opacity(0.5), radius: 24)
+                            .shadow(color: Color(hex: 0xFF7A3D).opacity(0.5), radius: 24)
                             // The word beside it says it.
                             .accessibilityHidden(true)
                         Text("Trek")
@@ -110,9 +110,9 @@ struct PairingView: View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(n)")
                 .font(.ui(.footnote).weight(.bold).monospacedDigit())
-                .foregroundStyle(Trek.ember)
+                .foregroundStyle(Trek.accent)
                 .frame(width: 24, height: 24)
-                .background(Trek.ember.opacity(0.14), in: Circle())
+                .background(Trek.accent.opacity(0.14), in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.ui(.subheadline).weight(.semibold))
                 Text(detail).font(.ui(.footnote)).foregroundStyle(Trek.muted)
@@ -263,7 +263,7 @@ struct PairingConfirmSheet: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Label("Unencrypted connection", systemImage: "lock.open.fill")
                         .font(.ui(.subheadline).weight(.semibold))
-                        .foregroundStyle(Trek.approval)
+                        .foregroundStyle(Trek.caution)
                     Text(PairingView.plainWarning)
                         .font(.ui(.footnote))
                         .foregroundStyle(Trek.foreground.opacity(0.8))
@@ -271,8 +271,8 @@ struct PairingConfirmSheet: View {
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Trek.approval.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Trek.approval.opacity(0.4), lineWidth: 1))
+                .background(Trek.foreground.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Trek.foreground.opacity(0.25), lineWidth: 1))
             }
 
             VStack(spacing: 10) {
@@ -280,16 +280,16 @@ struct PairingConfirmSheet: View {
                     Button {
                         model.pair(address: link.address, alternates: link.alternates, code: link.code, transport: link.transport, hostId: link.hostId)
                     } label: {
-                        Text("Pair").fontWeight(.semibold).foregroundStyle(Trek.background).frame(maxWidth: .infinity)
+                        Text("Pair").fontWeight(.semibold).foregroundStyle(Trek.onEmber).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.glassProminent)
-                    .tint(Trek.foreground)
+                    .tint(Trek.ember)
                     .controlSize(.extraLarge)
                 } else {
                     Button {
                         model.pair(address: link.address, alternates: link.alternates, code: link.code, transport: .plain, hostId: link.hostId)
                     } label: {
-                        Text("Pair without encryption").fontWeight(.medium).foregroundStyle(Trek.approval).frame(maxWidth: .infinity)
+                        Text("Pair without encryption").fontWeight(.medium).foregroundStyle(Trek.caution).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.glass)
                     .controlSize(.extraLarge)

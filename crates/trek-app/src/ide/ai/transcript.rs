@@ -1589,7 +1589,7 @@ impl AiTranscript {
                         .gap(px(7.))
                         .text_size(px(text::LABEL))
                         .text_color(muted)
-                        .child(Spinner::new().xsmall().color(palette::ember(cx)))
+                        .child(Spinner::new().xsmall().color(palette::working(cx)))
                         .child(
                             div()
                                 .text_color(theme.foreground.opacity(0.8))
@@ -1678,7 +1678,7 @@ impl Render for AiTranscript {
         };
         let theme = cx.theme().clone();
         let muted = theme.muted_foreground;
-        let ember = palette::ember(cx);
+        let accent = palette::accent(cx);
         let ui = px(text::BODY);
         // A line of a message of the user's, as the window draws it.
         let user_line = window.pixel_snap(ui * 1.45);
@@ -1820,8 +1820,8 @@ impl Render for AiTranscript {
                                         .flex()
                                         .items_center()
                                         .justify_center()
-                                        .bg(if aside { muted.opacity(0.18) } else { ember.opacity(0.18) })
-                                        .child(Icon::new(crate::assets::Lucide::User).size(px(11.)).text_color(if aside { muted } else { ember })),
+                                        .bg(if aside { muted.opacity(0.18) } else { accent.opacity(0.18) })
+                                        .child(Icon::new(crate::assets::Lucide::User).size(px(11.)).text_color(if aside { muted } else { accent })),
                                 )
                                 .child(div().font_weight(FontWeight::SEMIBOLD).text_color(theme.foreground).child(if aside { "You (aside)" } else { "You" }))
                                 .children(at.map(|at| div().text_size(px(text::META)).text_color(muted.opacity(0.7)).child(crate::time::clock(at)))),
@@ -2077,7 +2077,7 @@ impl Render for AiTranscript {
                             cx,
                         )
                         .cursor_pointer()
-                        .hover(|s| s.border_color(ember.opacity(0.6)))
+                        .hover(|s| s.border_color(accent.opacity(0.6)))
                         .on_click(move |_, _, cx| {
                             ws.update(cx, |ws, cx| ws.open_editor(path.clone(), None, cx))
                         })
@@ -2203,8 +2203,8 @@ impl Render for AiTranscript {
                     agent,
                 } => {
                     let dot = match state {
-                        TaskState::Running => palette::sky(cx),
-                        TaskState::NeedsYou => palette::amber(cx),
+                        TaskState::Running => palette::working(cx),
+                        TaskState::NeedsYou => palette::needs_you(cx),
                         TaskState::Done => palette::emerald(cx),
                         TaskState::Failed => palette::red(cx),
                         TaskState::Cancelled => muted.opacity(0.7),
@@ -2322,7 +2322,7 @@ impl Render for AiTranscript {
                     .test_support()
                     .gap(px(6.))
                     .text_size(px(text::LABEL))
-                    .text_color(palette::amber(cx))
+                    .text_color(palette::caution(cx))
                     .child(Icon::new(crate::assets::Lucide::Gauge).size(px(12.)))
                     .child(div().min_w_0().truncate().child(text))
                     .into_any_element(),

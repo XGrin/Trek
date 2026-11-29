@@ -816,7 +816,7 @@ impl AiInput {
                     .into_any_element(),
                 ContextChip::Problem { .. } => Icon::new(IconName::TriangleAlert)
                     .size(px(11.))
-                    .text_color(palette::amber(cx))
+                    .text_color(palette::caution(cx))
                     .into_any_element(),
                 ContextChip::Terminal { .. } => Icon::new(IconName::SquareTerminal)
                     .size(px(11.))
@@ -849,7 +849,7 @@ impl AiInput {
                     "ai-chip-restate".into(),
                     Icon::new(crate::assets::Lucide::MessageSquareQuote)
                         .size(px(11.))
-                        .text_color(palette::ember(cx))
+                        .text_color(palette::accent(cx))
                         .into_any_element(),
                     "Restate first".into(),
                     "The agent says back what you asked before it starts (/restate)".into(),
@@ -874,7 +874,7 @@ impl AiInput {
                     "ai-chip-consult".into(),
                     Icon::new(crate::assets::Lucide::Users)
                         .size(px(11.))
-                        .text_color(palette::ember(cx))
+                        .text_color(palette::accent(cx))
                         .into_any_element(),
                     format!("Consult {}", names.join(", ")),
                     "These models are consulted with the next message (/consult)".into(),
@@ -1160,7 +1160,7 @@ impl Render for AiInput {
                 .items_center()
                 .justify_center()
         };
-        let ember = palette::ember(cx);
+        let (ember, hover) = (palette::send(cx), palette::ember_hover(cx));
         let send = if running {
             square("ai-stop")
                 .cursor_pointer()
@@ -1181,7 +1181,7 @@ impl Render for AiInput {
                 } else {
                     ember
                 })
-                .when(!empty, |el| el.cursor_pointer().hover(|s| s.opacity(0.85)))
+                .when(!empty, |el| el.cursor_pointer().hover(move |s| s.bg(hover)))
                 .child(
                     Icon::new(IconName::ArrowUp)
                         .size(px(13.))
@@ -1215,7 +1215,7 @@ impl Render for AiInput {
             });
         let glass = self.workspace.read(cx).glass().is_some();
         let border = if hh == trek_core::HandHolding::FullAccess {
-            palette::amber(cx).opacity(0.35)
+            palette::caution(cx).opacity(0.35)
         } else {
             theme.foreground.opacity(0.12)
         };
@@ -1303,7 +1303,7 @@ impl Render for AiInput {
                     )
                     .child(send),
             );
-        let drop_tint = ember;
+        let drop_tint = palette::accent(cx);
         div()
             .relative()
             .w_full()

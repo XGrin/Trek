@@ -43,7 +43,7 @@ pub const SKILL: &str = "trek-plugin";
 /// What Settings › Plugins offers first: sentences to ask an agent for a plugin with (each one
 /// is how an example was made, as its README says).
 pub const ASK_EXAMPLES: [&str; 3] = [
-    "Make Trek feel like a campfire: warm ember colours, answers in a serif, soft round corners, a little tent as my prompt, and give the hiker an orange pack.",
+    "Make Trek feel like a campfire: warm ember colours, answers in a serif, soft round corners, a little tent as my prompt, and give the hiker a canvas pack.",
     "Put a little marmot at the bottom of my sidebar that naps when nothing's running, keeps watch while agents work, and whistles when one needs me.",
     "Play a soft chime when an agent finishes and a gentle knock when one needs me, and let me pick other sounds.",
 ];

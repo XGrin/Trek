@@ -9,7 +9,7 @@ People ask for a plugin in one sentence, and you make it whole. What they ask fo
 about making Trek theirs:
 
 - "Make Trek feel like a campfire: warm ember colours, answers in a serif, soft round corners,
-  a little tent as my prompt, and give the hiker an orange pack."
+  a little tent as my prompt, and give the hiker a canvas pack."
 - "Put a little marmot at the bottom of my sidebar that naps when nothing's running, keeps
   watch while agents work, and whistles when one needs me."
 - "Play a soft chime when an agent finishes and a gentle knock when one needs me, and let me

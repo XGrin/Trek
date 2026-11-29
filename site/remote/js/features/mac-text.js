@@ -11,9 +11,9 @@ export function left(percent) {
   return Math.round(Math.max(0, 100 - (Number(percent) || 0)));
 }
 
-/** A limit's colour by how much of it is used, as the Mac's: red from 90%, amber from 70%. */
+/** A limit's colour by how much of it is used: red from 90%, full ink (`caution`) from 70%. */
 export function usedTone(percent) {
-  return percent >= 90 ? 'failed' : percent >= 70 ? 'approval' : '';
+  return percent >= 90 ? 'failed' : percent >= 70 ? 'caution' : '';
 }
 
 /** The most used of any limit the providers show, 0–100. */
@@ -64,12 +64,12 @@ export function reviewLook(row) {
   switch (row?.status) {
     case 'needs_you': {
       const icon = { Question: 'question', 'Plan to review': 'plan', Approval: 'shield', 'Sub-agent needs you': 'shield' }[row.label] || 'alert';
-      return { icon, tone: 'approval' };
+      return { icon, tone: 'needs' };
     }
     case 'failed':
       return { icon: 'mac-circle-x', tone: 'failed' };
     case 'paused':
-      return { icon: 'clock', tone: 'approval' };
+      return { icon: 'clock', tone: 'needs' };
     default:
       return { icon: 'mac-circle-check', tone: 'done' };
   }
@@ -311,7 +311,7 @@ export function ruleShown(rule) {
 
 /** How a call fares at a level: its word and colour. */
 export function outcomeLook(outcome) {
-  return { refused: ['Refused', 'failed'], asks: ['Asks', 'approval'], runs: ['Runs', 'done'] }[outcome] || ['?', ''];
+  return { refused: ['Refused', 'failed'], asks: ['Asks', 'caution'], runs: ['Runs', 'done'] }[outcome] || ['?', ''];
 }
 
 /** What the tester says when no rule decides. */

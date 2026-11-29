@@ -84,7 +84,7 @@ const SPRITE_H: usize = 16;
 pub const HEIGHT: f32 = SPRITE_H as f32 * PX + 4.;
 
 /// The hiker's poses, facing right. Its colours: `h` hat, `s` skin, `o` eye, `K` near side
-/// (shirt and the leg nearest), `k` far leg, `b` boots, `E` the ember pack and `e` its shade.
+/// (shirt and the leg nearest), `k` far leg, `b` boots, `E` the pack (neutral) and `e` its shade.
 /// Every pose is 16 rows: on contact the legs are spread and the body sits a row lower, which
 /// is the bob of a walk.
 const POSES: [[&str; SPRITE_H]; 5] = [
@@ -189,10 +189,10 @@ pub const STAND: usize = 0;
 
 /// Whether a theme shows the hiker (`set_look`): the trail is drawn either way.
 static SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
-/// The pack's colour a theme gives it, `0x01RRGGBB` (0: Trek's ember).
+/// The pack's colour a theme gives it, `0x01RRGGBB` (0: Trek's neutral one).
 static PACK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-/// A Trek theme's say in the hiker: shown or not, and its pack's colour (`None`: Trek's ember).
+/// A Trek theme's say in the hiker: shown or not, and its pack's colour (`None`: Trek's neutral one).
 pub fn set_look(shown: bool, pack: Option<u32>) {
     use std::sync::atomic::Ordering::Relaxed;
     SHOWN.store(shown, Relaxed);
@@ -211,7 +211,7 @@ fn shade(rgb: u32) -> u32 {
 }
 
 /// The hiker's colours on Night and Paper, `(night, paper)`: eight in all, the pack in Trek's
-/// ember (or the theme's, `set_look`). The near and far sides of the body are the theme's ink at
+/// neutral grey (or the theme's, `set_look`). The near and far sides of the body are the theme's ink at
 /// two strengths, so the hiker reads on either background and its legs read apart.
 fn color(c: char, dark: bool) -> Option<u32> {
     let pack = PACK.load(std::sync::atomic::Ordering::Relaxed);
@@ -226,8 +226,10 @@ fn color(c: char, dark: bool) -> Option<u32> {
         'K' => (0x9A9AA2, 0x55555B),
         'k' => (0x5C5C63, 0x9C9A95),
         'b' => (0x8A5A2E, 0x6B4423),
-        'E' => (0xFF7A3D, 0xE85D1F),
-        'e' => (0xC9551F, 0xB8461A),
+        // The pack: neutral, as the hiker walks the working trail and work in progress wears no
+        // colour (ember is for what needs the user). A theme may give it a colour of its own.
+        'E' => (0xD4D4D8, 0x71717A),
+        'e' => (0xA1A1AA, 0x52525B),
         _ => return None,
     };
     Some(if dark { night } else { paper })

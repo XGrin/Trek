@@ -11,7 +11,7 @@ struct CutShortBar: View {
         switch cut.state {
         case .failed: Trek.failed
         case .resuming: Trek.muted
-        case .offered: Trek.approval
+        case .offered: Trek.needsYou
         }
     }
 
@@ -91,7 +91,7 @@ struct LimitBar: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: pause.wrapped ? "pause.circle.fill" : "clock.badge.exclamationmark.fill")
-                    .foregroundStyle(Trek.approval)
+                    .foregroundStyle(Trek.caution)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(pause.wrapped ? "Wrapped up before the limit" : "Usage limit reached")
                         .font(.ui(.subheadline).weight(.semibold))
@@ -121,7 +121,7 @@ struct LimitBar: View {
         }
         .padding(12)
         .background(Trek.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Trek.approval.opacity(0.35), lineWidth: 0.75))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Trek.foreground.opacity(0.2), lineWidth: 0.75))
         .accessibilityElement(children: .contain)
     }
 
@@ -185,7 +185,7 @@ struct FolderSharedLine: View {
         HStack(spacing: 6) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Trek.approval)
+                .foregroundStyle(Trek.caution)
             Text("Another thread is also editing this folder")
                 .lineLimit(1)
                 .truncationMode(.tail)

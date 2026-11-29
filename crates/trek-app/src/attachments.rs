@@ -986,9 +986,8 @@ pub fn strip_sending(
 }
 
 /// The bar along the foot of a thumbnail or tile on its way to another machine: `done` (0 to 1)
-/// of it filled in the accent, over a faint track.
-fn sending_bar(id: impl Into<ElementId>, done: f32, cx: &App) -> AnyElement {
-    let theme = cx.theme();
+/// of it filled in white, over a faint track (work in progress wears no colour).
+fn sending_bar(id: impl Into<ElementId>, done: f32, _cx: &App) -> AnyElement {
     div()
         .id(id)
         .test_support()
@@ -1002,7 +1001,8 @@ fn sending_bar(id: impl Into<ElementId>, done: f32, cx: &App) -> AnyElement {
             div()
                 .h_full()
                 .w(relative(done.clamp(0., 1.)))
-                .bg(theme.primary),
+                // Work in progress over the darkened picture: white, never ember.
+                .bg(gpui_kit::white()),
         )
         .into_any_element()
 }

@@ -410,7 +410,7 @@ fn note(reason: &str, source: &str, key: usize, size: Pixels, cx: &App) -> AnyEl
                 .rounded(px(radius::BUTTON))
                 .border_1()
                 .border_color(look.hairline)
-                .bg(crate::palette::amber(cx).opacity(if look.dark { 0.06 } else { 0.07 }))
+                .bg(crate::palette::caution(cx).opacity(if look.dark { 0.06 } else { 0.07 }))
                 .text_size(px(text::LABEL))
                 .line_height(relative(1.45))
                 .child(
@@ -422,7 +422,7 @@ fn note(reason: &str, source: &str, key: usize, size: Pixels, cx: &App) -> AnyEl
                         .child(
                             Icon::new(IconName::TriangleAlert)
                                 .size(px(13.))
-                                .text_color(crate::palette::amber(cx)),
+                                .text_color(crate::palette::caution(cx)),
                         ),
                 )
                 .child(div().flex_1().min_w_0().text_color(look.muted).child(text)),
@@ -1221,11 +1221,11 @@ pub fn theme(cx: &App) -> core::Theme {
         background: css_color(t.background),
         foreground: css_color(t.foreground),
         muted: css_color(t.muted_foreground),
-        accent: css_color(crate::palette::ember(cx)),
+        accent: css_color(crate::palette::link(cx)),
         border: css_color(t.foreground.opacity(if dark { 0.12 } else { 0.13 })),
         surface: css_color(t.foreground.opacity(if dark { 0.045 } else { 0.035 })),
         positive: verdict_css(Verdict::Success, crate::palette::emerald(cx), cx),
-        warning: verdict_css(Verdict::Caution, crate::palette::amber(cx), cx),
+        warning: verdict_css(Verdict::Caution, crate::palette::caution(cx), cx),
         negative: verdict_css(Verdict::Critical, crate::palette::red(cx), cx),
         info: verdict_css(Verdict::Informational, crate::palette::sky(cx), cx),
         font: font_stack(&t.font_family, false),

@@ -93,7 +93,7 @@ struct UsageSheet: View {
 }
 
 /// Usage's toolbar button: a gauge whose needle and tint follow the limit closest to running out
-/// (amber from 80% used, red from 95%, as the Mac's Usage button).
+/// (full ink from 80% used, red from 95%, as the Mac's Usage button).
 struct UsageButton: View {
     @Environment(AppModel.self) private var model
     var action: () -> Void
@@ -114,7 +114,7 @@ struct UsageButton: View {
     var body: some View {
         Button(action: action) {
             Label("Usage", systemImage: symbol)
-                .foregroundStyle(peak >= 95 ? Trek.failed : peak >= 80 ? Trek.approval : Trek.foreground)
+                .foregroundStyle(peak >= 95 ? Trek.failed : peak >= 80 ? Trek.caution : Trek.foreground)
         }
         .accessibilityValue(usage.map { _ in "\(Int(max(0, 100 - peak).rounded())) percent left on the tightest limit" } ?? "")
     }
@@ -144,14 +144,14 @@ private struct ProviderCard: View {
                     let left = Int(max(0, 100 - worst).rounded())
                     Text("\(left)% left")
                         .font(.ui(.title3).weight(.semibold).monospacedDigit())
-                        .foregroundStyle(worst >= 90 ? Trek.failed : worst >= 70 ? Trek.approval : Trek.foreground)
+                        .foregroundStyle(worst >= 90 ? Trek.failed : worst >= 70 ? Trek.caution : Trek.foreground)
                         .accessibilityLabel("\(left) percent left on the tightest limit")
                 }
             }
             if let error = provider.error {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .font(.ui(.footnote))
-                    .foregroundStyle(Trek.approval)
+                    .foregroundStyle(Trek.caution)
             }
             if let note = provider.note {
                 Text(note).font(.ui(.subheadline)).foregroundStyle(Trek.muted)

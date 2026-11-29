@@ -120,7 +120,7 @@ impl SettingsView {
         }
         let signing = is_started(&self.signing_in_agents, &id);
         let muted = cx.theme().muted_foreground;
-        let amber = palette::amber(cx);
+        let tone = palette::caution(cx);
         let name = match self.renaming.as_ref().filter(|r| r.id == id) {
             Some(r) => div()
                 .w(px(200.))
@@ -145,7 +145,7 @@ impl SettingsView {
                 v_flex().child(name).child(
                     div()
                         .text_size(px(text::BODY))
-                        .text_color(if needs_login { amber } else { muted })
+                        .text_color(if needs_login { tone } else { muted })
                         .child(line),
                 ),
             );

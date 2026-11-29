@@ -22,7 +22,7 @@ impl BrowserPanel {
     ) -> Option<AnyElement> {
         let ask = self.asks.iter().find(|a| a.tab == self.active)?.clone();
         let theme = cx.theme().clone();
-        let ember = crate::palette::ember(cx);
+        let accent = crate::palette::accent(cx);
         if let AskKind::Prompt { default, .. } = &ask.kind
             && self.prompt.as_ref().is_none_or(|(id, ..)| *id != ask.id)
         {
@@ -85,13 +85,13 @@ impl BrowserPanel {
                 .py(px(7.))
                 .gap(px(6.))
                 .text_size(to_rems(text::META))
-                .bg(ember.opacity(0.08))
+                .bg(accent.opacity(0.08))
                 .border_b_1()
                 .border_color(theme.border)
                 .child(
                     h_flex()
                         .gap(px(8.))
-                        .child(Icon::new(icon).xsmall().text_color(ember))
+                        .child(Icon::new(icon).xsmall().text_color(accent))
                         .child(
                             div()
                                 .flex_1()

@@ -213,7 +213,7 @@ const tables = DATA.tables.slice(0, 8);
 const phase = ["plan", "applied", "failed"].includes(DATA.phase) ? DATA.phase : "plan";
 const failedAt = phase === "failed" && DATA.error ? Math.max(0, tables.findIndex((t) => t.name === DATA.error.table)) : -1;
 // The coloured dots: the same name has the same colour in every table.
-const DOTS = ["#3b82f6", "#d97706", "#8b5cf6", "#14b8a6", "#ec4899", "#65a30d"];
+const DOTS = ["#3b82f6", "#0891b2", "#8b5cf6", "#14b8a6", "#ec4899", "#65a30d"];
 const names = [...new Set(tables.flatMap((t) => t.columns.flatMap((c, k) => (c.ref ? t.after.concat(t.before).map((r) => r[k]) : []))).filter((v) => v != null).map(String))].sort();
 const dot = (v) => '<span class="dot" style="background:' + DOTS[Math.max(0, names.indexOf(String(v))) % DOTS.length] + '"></span>';
 const isIndex = (s) => /create\s+(unique\s+)?index/i.test(s.sql || "");

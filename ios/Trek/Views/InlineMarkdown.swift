@@ -23,7 +23,7 @@ struct RichText: View {
         Inline.cachedText(markdown, size: s, weight: weight, dark: scheme == .dark, projectHue: projectHue, autoPaths: autoPaths)
             .font(.text(size: s, weight: weight, conversation: conversation))
             .textRenderer(ChipRenderer())
-            // Links in ember, a shade darker on Paper (the Mac's `link`).
+            // Links in the accent, a shade darker on Paper (the Mac's `link`).
             .tint(Trek.link)
     }
 }

@@ -1134,8 +1134,11 @@ fn link(id: &'static str) -> Stateful<Div> {
 fn ember_link(id: &'static str, cx: &App) -> Stateful<Div> {
     link(id)
         .bg(palette::ember(cx))
-        .text_color(cx.theme().primary_foreground)
-        .hover(|s| s.opacity(0.9))
+        .text_color(palette::on_ember(cx))
+        .hover({
+            let hover = palette::ember_hover(cx);
+            move |s| s.bg(hover)
+        })
 }
 
 /// A card's box.
@@ -1357,7 +1360,7 @@ pub fn line_chrome<T: ReviewHost>(
     cx: &mut Context<T>,
 ) -> Stateful<Div> {
     let theme = cx.theme().clone();
-    let ember = palette::ember(cx);
+    let accent = palette::accent(cx);
     let plus_size = (row - 5.).min(17.);
     let plus_tip = format!(
         "Comment ({})",
@@ -1398,9 +1401,9 @@ pub fn line_chrome<T: ReviewHost>(
                     .bottom_0()
                     .w(px(2.))
                     .bg(if marks.current {
-                        ember
+                        accent
                     } else {
-                        ember.opacity(0.4)
+                        accent.opacity(0.4)
                     }),
             )
         })
@@ -1417,7 +1420,7 @@ pub fn line_chrome<T: ReviewHost>(
                 .justify_center()
                 .rounded(px(radius::TAG))
                 .cursor_pointer()
-                .bg(ember)
+                .bg(accent)
                 .when(!marks.selection_end, |el| {
                     el.invisible().group_hover("diff-line", |s| s.visible())
                 })
@@ -1447,7 +1450,7 @@ pub fn line_chrome<T: ReviewHost>(
 /// The cursor's mark on a hunk's head or a file's: the bar, no comment to start there.
 pub fn head_chrome(el: Stateful<Div>, marks: Marks, cx: &App) -> Stateful<Div> {
     let theme = cx.theme().clone();
-    let ember = palette::ember(cx);
+    let accent = palette::accent(cx);
     el.relative()
         .when(marks.current, |el| {
             el.child(
@@ -1466,9 +1469,9 @@ pub fn head_chrome(el: Stateful<Div>, marks: Marks, cx: &App) -> Stateful<Div> {
                     .bottom_0()
                     .w(px(2.))
                     .bg(if marks.current {
-                        ember
+                        accent
                     } else {
-                        ember.opacity(0.4)
+                        accent.opacity(0.4)
                     }),
             )
         })

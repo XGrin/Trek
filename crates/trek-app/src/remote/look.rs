@@ -119,7 +119,7 @@ mod tests {
         );
         assert_eq!(l.theme.conversation_size, 16.);
         assert_eq!(l.theme.density, "roomy");
-        assert_eq!(l.theme.light.accent.as_deref(), Some("#B0552CFF"));
+        assert_eq!(l.theme.light.accent.as_deref(), Some("#56692AFF"));
         assert_eq!(l.theme.dark.window.as_deref(), Some("#14110EFF"));
         assert_eq!(
             l.background.as_deref(),

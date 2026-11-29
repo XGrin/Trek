@@ -275,9 +275,9 @@
         box = document.createElement('div');
         box.id = '__trek-agent-flash';
         box.setAttribute('aria-hidden', 'true');
-        box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #FF6A3D;background:rgba(255,106,61,.14);border-radius:4px;box-shadow:0 0 0 4px rgba(255,106,61,.18);transition:opacity 260ms ease-out;';
+        box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #1A1A1C;outline:2px solid rgba(255,255,255,.85);background:rgba(26,26,28,.14);border-radius:4px;box-shadow:0 0 0 4px rgba(26,26,28,.18);transition:opacity 260ms ease-out;';
         const t = document.createElement('div');
-        t.style.cssText = 'position:absolute;left:-2px;top:-22px;background:#FF6A3D;color:#fff;font:600 11px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:2px 6px;border-radius:4px;white-space:nowrap;';
+        t.style.cssText = 'position:absolute;left:-2px;top:-22px;background:#1A1A1C;color:#fff;font:600 11px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:2px 6px;border-radius:4px;white-space:nowrap;';
         box.appendChild(t);
         document.documentElement.appendChild(box);
       }

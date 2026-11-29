@@ -15,7 +15,8 @@ import { composerPreviews, composerTools, settingsSections, threadParts } from '
 // Threads
 
 function rowLine(t) {
-  if (t.needs) return { text: t.needs.text || 'Needs you', tone: t.needs.kind === 'failed' ? 'failed' : 'needs' };
+  // A turn paused at a usage limit is a caution (ink), a failure red; the rest needs you (ember).
+  if (t.needs) return { text: t.needs.text || 'Needs you', tone: needsTone(t.needs) };
   if (t.run_state === 'failed') return { text: 'Failed', tone: 'failed' };
   if (t.run_state === 'working') return { text: t.activity || 'Working…', tone: '' };
   if (t.busy_in_background) return { text: 'Waiting on what it started', tone: '' };
@@ -23,11 +24,16 @@ function rowLine(t) {
   return null;
 }
 
+function needsTone(needs) {
+  return needs.kind === 'failed' ? 'failed' : needs.kind === 'limit' ? 'caution' : 'needs';
+}
+
 function dotFor(t) {
-  if (t.needs || t.run_state === 'needs-you') return 'connecting';
+  if (t.needs) return needsTone(t.needs);
+  if (t.run_state === 'needs-you') return 'needs';
   if (t.run_state === 'failed') return 'failed';
   if (t.run_state === 'working' || t.busy_in_background) return 'working';
-  if (t.background?.length) return 'sky';
+  if (t.background?.length) return 'working';
   return null;
 }
 

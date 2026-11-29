@@ -87,7 +87,7 @@
 }
 
 .git-ab .behind {
-  color: var(--approval);
+  color: var(--caution);
 }
 
 .git-section-head {

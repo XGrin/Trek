@@ -95,7 +95,7 @@ struct ConsultSheet: View {
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(on ? Trek.ember : Trek.muted)
+                        .foregroundStyle(on ? Trek.accent : Trek.muted)
                     Text(m.label).foregroundStyle(Trek.foreground)
                     Spacer(minLength: 0)
                 }

@@ -249,7 +249,7 @@ impl IdeWorkbench {
             .map(|l| l.background.len())
             .sum();
         let tab = self.panel_tab;
-        let ember = crate::palette::ember(cx);
+        let accent = crate::palette::accent(cx);
         let tabs = h_flex()
             .h(px(32.))
             .flex_none()
@@ -298,7 +298,7 @@ impl IdeWorkbench {
                                 .left(px(8.))
                                 .right(px(8.))
                                 .h(px(1.5))
-                                .bg(ember),
+                                .bg(accent),
                         )
                     })
                     .on_click(
@@ -432,7 +432,7 @@ impl IdeWorkbench {
     /// What the language servers say about the open files, by file; a row opens the file there.
     fn problems(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
-        let ember = crate::palette::ember(cx);
+        let accent = crate::palette::accent(cx);
         let ws = self.workspace.read(cx);
         let root = ws.ide_root.clone();
         let mut files: Vec<_> = ws
@@ -507,7 +507,7 @@ impl IdeWorkbench {
                 let (icon, color) = match d.severity {
                     Some(DiagnosticSeverity::ERROR) => (IconName::CircleX, crate::palette::red(cx)),
                     Some(DiagnosticSeverity::WARNING) => {
-                        (IconName::TriangleAlert, crate::palette::amber(cx))
+                        (IconName::TriangleAlert, crate::palette::caution(cx))
                     }
                     _ => (IconName::Info, crate::palette::sky(cx)),
                 };
@@ -554,8 +554,8 @@ impl IdeWorkbench {
                                     .rounded(px(radius::TAG))
                                     .text_size(px(text::LABEL))
                                     .text_color(theme.muted_foreground)
-                                    .group_hover(group, |s| s.text_color(ember))
-                                    .hover(|s| s.bg(ember.opacity(0.12)))
+                                    .group_hover(group, |s| s.text_color(accent))
+                                    .hover(|s| s.bg(accent.opacity(0.12)))
                                     .child(Icon::new(crate::assets::Lucide::Sparkles).size(px(11.)))
                                     .child("Fix with Agent")
                                     .on_click(cx.listener(move |this, _, window, cx| {

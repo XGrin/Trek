@@ -478,9 +478,9 @@ pub(super) fn ease_out(t: f32) -> f32 {
 pub(super) fn tone(tone: Option<SemanticTone>, cx: &App) -> Hsla {
     match tone.unwrap_or(SemanticTone::Accent) {
         SemanticTone::Neutral => cx.theme().muted_foreground,
-        SemanticTone::Accent => crate::palette::ember(cx),
+        SemanticTone::Accent => crate::palette::accent(cx),
         SemanticTone::Positive => crate::palette::emerald(cx),
-        SemanticTone::Warning => crate::palette::amber(cx),
+        SemanticTone::Warning => crate::palette::caution(cx),
         SemanticTone::Negative => crate::palette::red(cx),
         SemanticTone::Info => crate::palette::sky(cx),
     }
@@ -1179,7 +1179,7 @@ fn invalid(
                 .child(
                     Icon::new(IconName::TriangleAlert)
                         .size(px(13.))
-                        .text_color(crate::palette::amber(cx)),
+                        .text_color(crate::palette::caution(cx)),
                 )
                 .child(div().flex_1().min_w_0().line_clamp(1).child(note))
                 .child(div().flex_none().text_size(px(text::META)).child("JSON"))

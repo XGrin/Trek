@@ -287,7 +287,7 @@ impl BrowserPanel {
     /// The strip over the page while an agent uses the browser (or the user took it back).
     pub(super) fn agent_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let theme = cx.theme().clone();
-        let ember = crate::palette::ember(cx);
+        let accent = crate::palette::accent(cx);
         let row = |id: &'static str| {
             h_flex()
                 .id(id)
@@ -307,8 +307,8 @@ impl BrowserPanel {
         {
             return Some(
                 row("browser-agent-strip")
-                    .bg(ember.opacity(0.1))
-                    .child(Icon::new(Lucide::Sparkles).xsmall().text_color(ember))
+                    .bg(accent.opacity(0.1))
+                    .child(Icon::new(Lucide::Sparkles).xsmall().text_color(accent))
                     .child(
                         div()
                             .flex_shrink_0()

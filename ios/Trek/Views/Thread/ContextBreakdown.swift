@@ -115,7 +115,7 @@ struct ContextBreakdown: View {
         switch kind {
         case "system": Color(hex: 0x9A9AA2)
         case "mcp": Color(hex: 0xA77BF0)
-        case "skills": Color(hex: 0xF0A13C)
+        case "skills": Color(hex: 0xF472B6)  // pink: no segment takes ember or amber
         case "messages": Color(hex: 0x5B92F2)
         default: Color(hex: 0x6BC4A6)
         }

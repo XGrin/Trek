@@ -1267,7 +1267,7 @@ impl DiffView {
             }
             DiffSource::Git { .. } => None,
         };
-        let ember = palette::ember(cx);
+        let (ember, hover) = (palette::ember(cx), palette::ember_hover(cx));
         let link = |id: &'static str| {
             h_flex()
                 .id(id)
@@ -1385,8 +1385,8 @@ impl DiffView {
                     .child(
                         link("diff-keep-all")
                             .bg(ember)
-                            .text_color(cx.theme().primary_foreground)
-                            .hover(|s| s.opacity(0.9))
+                            .text_color(palette::on_ember(cx))
+                            .hover(move |s| s.bg(hover))
                             .child("Keep all")
                             .on_click(move |_, _, cx| {
                                 ws2.update(cx, |ws, cx| ws.keep_files(&t2, None, cx))
@@ -1412,7 +1412,8 @@ impl DiffView {
         let theme = cx.theme().clone();
         let muted = theme.muted_foreground;
         let mono = theme.mono_font_family.clone();
-        let (green, red, ember) = (palette::emerald(cx), palette::red(cx), palette::ember(cx));
+        // Each file's and hunk's Keep is ink: Keep all is the screen's one ember action.
+        let (green, red, ember) = (palette::emerald(cx), palette::red(cx), theme.foreground);
         let rows = self.rows.clone();
         let busy = match &self.source {
             DiffSource::Review { thread } => self.workspace.read(cx).turn_running(thread),
@@ -1495,7 +1496,7 @@ impl DiffView {
                         let color = match file.status {
                             'A' => green,
                             'D' => red,
-                            _ => palette::amber(cx),
+                            _ => palette::caution(cx),
                         };
                         let viewed = self.file_viewed(&file.rel, cx);
                         let open = if viewed {

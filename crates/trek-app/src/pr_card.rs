@@ -317,7 +317,7 @@ fn chip_hue(card: &Card, cx: &App) -> Option<Hue> {
     }
     match card.phase {
         Phase::Open if card.kind == Kind::Pr && !failing(card).is_empty() => Some(h.red),
-        Phase::Conflicted => Some(h.amber),
+        Phase::Conflicted => Some(h.caution),
         Phase::Ready | Phase::Passed | Phase::Published => Some(h.green),
         Phase::Merged => Some(h.purple),
         Phase::Failed => Some(h.red),
@@ -2994,7 +2994,7 @@ impl Hue {
 #[derive(Clone, Copy, Debug)]
 struct Hues {
     blue: Hue,
-    amber: Hue,
+    caution: Hue,
     green: Hue,
     red: Hue,
     purple: Hue,
@@ -3013,7 +3013,8 @@ fn hues(cx: &App) -> Hues {
     let reference = if dark {
         Hues {
             blue: hue(0x5AA9FF, 0x8CC2FF),
-            amber: hue(0xF2A62A, 0xFFC560),
+            // A caution (conflicts) is neutral: ember is for what needs you, and there is no amber.
+            caution: hue(0xA1A1AA, 0xE4E4E7),
             green: hue(0x34C77B, 0x63D9A0),
             red: hue(0xFF5A5F, 0xFF8A8D),
             purple: hue(0xA27BF7, 0xC4B0FF),
@@ -3021,7 +3022,7 @@ fn hues(cx: &App) -> Hues {
     } else {
         Hues {
             blue: hue(0x4A8CF0, 0x3B5BAB),
-            amber: hue(0xE9A80E, 0xA5650F),
+            caution: hue(0x57534E, 0x1A1A1C),
             green: hue(0x2FC261, 0x1E8A4C),
             red: hue(0xE5484D, 0xC6283D),
             purple: hue(0x8B5CF6, 0x6227AD),
@@ -3041,18 +3042,9 @@ fn hues(cx: &App) -> Hues {
             ..mark
         }
     };
-    let caution = status(reference.amber, fluent::Verdict::Caution);
     Hues {
         blue: status(reference.blue, fluent::Verdict::Informational),
-        // Night's Caution ink is a yellow, so the reference's amber stays on its tint (7.6:1).
-        amber: if dark {
-            Hue {
-                text: reference.amber.text,
-                ..caution
-            }
-        } else {
-            caution
-        },
+        caution: status(reference.caution, fluent::Verdict::Caution),
         green: status(reference.green, fluent::Verdict::Success),
         red: status(reference.red, fluent::Verdict::Critical),
         // Windows has no purple status, so a tint of the reference's own (7.3:1, Night 7.1:1).
@@ -3810,7 +3802,7 @@ fn pr_scene(card: &Card, w: f32, draw: f32, hue: &Hues, ink: &Ink) -> Scene {
             p.push(curve(
                 (last_feat, feat_y),
                 Stroke::Dashed,
-                hue.amber.mark.opacity(0.3),
+                hue.caution.mark.opacity(0.3),
                 1.5,
                 1.,
             ));
@@ -3818,7 +3810,7 @@ fn pr_scene(card: &Card, w: f32, draw: f32, hue: &Hues, ink: &Ink) -> Scene {
                 p.push(curve(tip, Stroke::Dashed, blue, 1.5, draw));
             }
         }
-        Phase::Conflicted => p.push(curve(tip, Stroke::Dashed, hue.amber.mark, 1.5, draw)),
+        Phase::Conflicted => p.push(curve(tip, Stroke::Dashed, hue.caution.mark, 1.5, draw)),
         Phase::Ready => p.push(curve(tip, Stroke::Dashed, hue.green.mark, 1.5, draw)),
         Phase::Merging => {
             p.push(curve(tip, Stroke::Dashed, hue.green.mark, 1.5, 1.));
@@ -3922,18 +3914,18 @@ fn pr_scene(card: &Card, w: f32, draw: f32, hue: &Hues, ink: &Ink) -> Scene {
             p.push(Prim::Halo {
                 at: end,
                 r: 11.,
-                color: hue.amber.mark.opacity(0.25),
+                color: hue.caution.mark.opacity(0.25),
             });
             p.push(Prim::Node {
                 at: end,
                 r: 7.,
-                color: hue.amber.mark,
+                color: hue.caution.mark,
                 glyph: Some(Glyph::Bang),
             });
             p.push(if resolved_all {
                 white_pill("Resolved")
             } else {
-                verdict_pill(&conflicts_label(card.conflicts.len()), hue.amber)
+                verdict_pill(&conflicts_label(card.conflicts.len()), hue.caution)
             });
         }
         Phase::Ready | Phase::Merging => {
@@ -4828,7 +4820,7 @@ fn footer(
                     ));
                 }
                 (
-                    lead(warn(), hue.amber),
+                    lead(warn(), hue.caution),
                     title,
                     sub_text(format!("The same lines changed on {base}")),
                 )
@@ -5209,11 +5201,7 @@ fn dark_button(
     ink: &Ink,
     cx: &App,
 ) -> AnyElement {
-    let (bg, fg) = if fluent::WINDOWS {
-        (crate::palette::send(cx), hsla(0., 0., 1., 1.))
-    } else {
-        (ink.fg, cx.theme().background)
-    };
+    let (bg, fg) = (ink.fg, cx.theme().background);
     h_flex()
         .id(id.into())
         .test_support()
@@ -5965,7 +5953,7 @@ mod tests {
         };
         Hues {
             blue: hue(0x4A8CF0, 0x3B5BAB),
-            amber: hue(0xE9A80E, 0xA5650F),
+            caution: hue(0x57534E, 0x1A1A1C),
             green: hue(0x2FC261, 0x1E8A4C),
             red: hue(0xE5484D, 0xC6283D),
             purple: hue(0x8B5CF6, 0x6227AD),

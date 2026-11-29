@@ -729,8 +729,8 @@ pub fn toolbar(
                         .right(px(0.))
                         .px(px(3.))
                         .rounded(px(radius::TAG))
-                        .bg(crate::palette::ember_fill(cx))
-                        .text_color(crate::palette::on_ember(cx))
+                        .bg(crate::palette::accent(cx))
+                        .text_color(crate::palette::on_accent(cx))
                         .text_size(px(text::META))
                         .line_height(px(11.))
                         .child(action.badge.clone())
@@ -808,7 +808,7 @@ pub fn prompt_strips(cx: &mut App) -> Vec<AnyElement> {
             return vec![];
         }
         let theme = cx.theme().clone();
-        let amber = crate::palette::amber(cx);
+        let tone = crate::palette::caution(cx);
         webkit::prompts()
             .into_iter()
             .map(|p| {
@@ -820,13 +820,13 @@ pub fn prompt_strips(cx: &mut App) -> Vec<AnyElement> {
                     .py(px(6.))
                     .gap(px(10.))
                     .text_size(to_rems(text::META))
-                    .bg(amber.opacity(0.1))
+                    .bg(tone.opacity(0.1))
                     .border_b_1()
                     .border_color(theme.border)
                     .child(
                         Icon::new(crate::assets::Lucide::ShieldCheck)
                             .xsmall()
-                            .text_color(amber),
+                            .text_color(tone),
                     )
                     .child(
                         v_flex()
@@ -1404,7 +1404,7 @@ impl ExtensionsPage {
     fn fit_label(fit: catalog::Fit, cx: &App) -> (Hsla, &'static str, Option<&'static str>) {
         match fit {
             catalog::Fit::Works => (crate::palette::emerald(cx), "Works here", None),
-            catalog::Fit::Limited(why) => (crate::palette::amber(cx), "Partly works", Some(why)),
+            catalog::Fit::Limited(why) => (crate::palette::caution(cx), "Partly works", Some(why)),
             catalog::Fit::Broken(why) => (crate::palette::red(cx), "Doesn't run here", Some(why)),
         }
     }

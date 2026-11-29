@@ -83,14 +83,14 @@ enum Tokens {
 }
 
 /// The context meter, as the Mac's composer draws it: a ring that fills as the window does,
-/// amber from three quarters, red from nine tenths.
+/// in full ink from three quarters, red from nine tenths.
 struct ContextRing: View {
     var percent: Int
     var size: CGFloat = 16
     var line: CGFloat = 2
 
     static func color(_ percent: Int) -> Color {
-        percent >= 90 ? Trek.failed : percent >= 75 ? Trek.approval : Trek.foreground.opacity(0.75)
+        percent >= 90 ? Trek.failed : percent >= 75 ? Trek.caution : Trek.foreground.opacity(0.75)
     }
 
     var body: some View {
@@ -466,7 +466,7 @@ struct SubAgentRow: View {
     private var look: StatusLook {
         switch sub.state {
         case .running: StatusLook(label: "Working", color: Trek.working, symbol: nil, pulses: true)
-        case .needsYou: StatusLook(label: "Needs you", color: Trek.approval, symbol: "hand.raised.fill", pulses: false)
+        case .needsYou: StatusLook(label: "Needs you", color: Trek.needsYou, symbol: "hand.raised.fill", pulses: false, mark: Trek.ember)
         case .done: StatusLook(label: "Done", color: Trek.done, symbol: "checkmark", pulses: false)
         case .failed: StatusLook(label: "Failed", color: Trek.failed, symbol: "exclamationmark.triangle.fill", pulses: false)
         case .stopped: StatusLook(label: "Stopped", color: Trek.muted, symbol: "stop.fill", pulses: false)

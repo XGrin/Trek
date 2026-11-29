@@ -51,7 +51,7 @@ struct SubAgentsCard: View {
                         .foregroundStyle(Trek.foreground)
                     HStack(spacing: 5) {
                         if running > 0 { Text("\(running) working").foregroundStyle(Trek.working) }
-                        if waiting > 0 { Text("\(waiting) need\(waiting == 1 ? "s" : "") you").foregroundStyle(Trek.approval) }
+                        if waiting > 0 { Text("\(waiting) need\(waiting == 1 ? "s" : "") you").foregroundStyle(Trek.needsYou) }
                         if failed > 0 { Text("\(failed) failed").foregroundStyle(Trek.failed) }
                         if running + waiting + failed == 0 { Text("All done").foregroundStyle(Trek.done) }
                     }
@@ -154,7 +154,7 @@ struct SubAgentsCard: View {
     static func color(_ state: SubAgentState) -> Color {
         switch state {
         case .running: Trek.working
-        case .needsYou: Trek.approval
+        case .needsYou: Trek.needsYou
         case .done: Trek.done
         case .failed: Trek.failed
         case .stopped: Trek.muted

@@ -28,17 +28,17 @@ user_mark = "△"
 [composer]
 prompt = "△"
 
-# The hiker keeps walking, with an ember-orange pack.
+# The hiker keeps walking, with a canvas pack (ember is kept for what needs you).
 [hiker]
 show = true
-pack = "#F08A3C"
+pack = "#B08968"
 
 [marks]
 agents = "logo"
 
 [dark]
-accent = "#F08A3C"
-on_accent = "#1C1009"
+accent = "#FF7A3D"
+on_accent = "#1D1A2C"
 window = "#16100C"
 sidebar = "#1B140F"
 surface = "#271D16"
@@ -50,10 +50,10 @@ border = "#3A2C22"
 [dark.kit]
 "title_bar.background" = "#1B140F"
 "tab_bar.background" = "#1B140F"
-"selection.background" = "#F08A3C40"
+"selection.background" = "#FF7A3D40"
 
 [light]
-accent = "#A84A12"
+accent = "#C23F0F"
 on_accent = "#FFFFFF"
 window = "#FBF6EE"
 sidebar = "#F3EADC"
@@ -66,4 +66,4 @@ border = "#E0D0BA"
 [light.kit]
 "title_bar.background" = "#F3EADC"
 "tab_bar.background" = "#F3EADC"
-"selection.background" = "#A84A1233"
+"selection.background" = "#C23F0F33"

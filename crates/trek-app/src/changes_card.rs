@@ -205,9 +205,9 @@ fn file_row(ix: usize, i: usize, f: &FileChange, actions: &Actions, cx: &App) ->
     // status the turn's counting never yields).
     let (letter, tint) = match &f.status {
         FileStatus::Added => ("A", green),
-        FileStatus::Modified => ("M", crate::palette::amber(cx)),
+        FileStatus::Modified => ("M", crate::palette::caution(cx)),
         FileStatus::Deleted => ("D", red),
-        FileStatus::Renamed { .. } => ("R", crate::palette::amber(cx)),
+        FileStatus::Renamed { .. } => ("R", crate::palette::caution(cx)),
     };
     let deleted = f.status == FileStatus::Deleted;
     let lines = if f.binary {

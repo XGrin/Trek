@@ -196,34 +196,20 @@ fn colours(palette: &Palette, dark: bool) -> Map<String, Value> {
             set!("tab.active.background", raised);
         }
     }
+    // The accent tints links, selection and what's chosen. The main button (`primary`) keeps
+    // Trek's ember in every theme, as "needs you" does: one colour, one meaning (docs/COLOUR.md).
     if let Some(accent) = palette.accent.map(opaque) {
         let rgb = accent >> 8;
         let toward = if dark { 0xFFFFFFFF } else { 0x000000FF };
         let pressed = mix(accent, toward, 0.12);
-        for key in [
-            "primary.background",
-            "sidebar.primary.background",
-            "progress.bar.background",
-            "drag.border",
-            "chart.1",
-            "link",
-        ] {
+        for key in ["progress.bar.background", "drag.border", "link"] {
             set!(key, accent);
         }
-        for key in [
-            "primary.hover.background",
-            "primary.active.background",
-            "link.hover",
-            "link.active",
-        ] {
+        for key in ["link.hover", "link.active"] {
             set!(key, pressed);
         }
         set!("selection.background", (rgb << 8) | 0x40);
         set!("drop_target.background", (rgb << 8) | 0x22);
-    }
-    if let Some(on) = palette.on_accent.map(opaque) {
-        set!("primary.foreground", on);
-        set!("sidebar.primary.foreground", on);
     }
     // What follows from the surfaces: the base's own shades, moved with them.
     let window = get(&colours, "background").unwrap_or(0x000000FF);
@@ -1357,7 +1343,7 @@ pub fn gallery(ws: &Entity<Workspace>, cx: &App) -> AnyElement {
                 div().pt(px(2.)).child(
                     Icon::new(IconName::TriangleAlert)
                         .small()
-                        .text_color(crate::palette::amber(cx)),
+                        .text_color(crate::palette::red(cx)),
                 ),
             )
             .child(
@@ -1464,8 +1450,10 @@ mod tests {
             .unwrap();
         let c = colours(&console.dark, true);
         assert_eq!(c["background"], "#0B0D0CFF");
-        assert_eq!(c["primary.background"], "#6BDB9AFF");
-        assert_eq!(c["primary.foreground"], "#06140CFF");
+        // The main button stays Trek's ember; the accent takes links and selection.
+        assert_eq!(c["primary.background"], "#FF7A3D");
+        assert_eq!(c["primary.foreground"], "#1D1A2C");
+        assert_eq!(c["link"], "#6BDB9AFF");
         assert_eq!(c["sidebar.background"], "#0E1110FF");
         assert_eq!(c["popover.background"], "#121615FF");
         assert_eq!(c["selection.background"], "#6BDB9A40");

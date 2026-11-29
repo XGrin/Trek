@@ -21,6 +21,7 @@ struct PendingRequestCard: View {
 
 /// A request card as the Mac draws it: the icon in the card's colour (muted when it has none), the
 /// title in semibold, on the panel colour with a rim of the tint; an approval also gets a wash of it.
+/// Every request waits on you, so its tint is ember.
 private struct CardChrome<Content: View>: View {
     var tint: Color?
     var wash = false
@@ -120,7 +121,7 @@ struct ApprovalCard: View {
     private var isLong: Bool { estimatedLines > 7 }
 
     var body: some View {
-        CardChrome(tint: Trek.approval, wash: true, symbol: "checkmark.shield", title: "\(agentName) wants to \(Self.phrase(request.title))") {
+        CardChrome(tint: Trek.ember, wash: true, symbol: "checkmark.shield", title: "\(agentName) wants to \(Self.phrase(request.title))") {
             detail
 
             if let warning {
@@ -233,7 +234,7 @@ struct ApprovalCard: View {
                     withAnimation(.snappy) { expanded.toggle() }
                 }
                 .font(.ui(.footnote).weight(.medium))
-                .foregroundStyle(Trek.approval)
+                .foregroundStyle(Trek.needsYou)
             }
         }
     }
@@ -284,7 +285,7 @@ struct QuestionCard: View {
     private func fieldID(_ qi: Int) -> String { "\(request.requestId)-answer-\(qi)" }
 
     var body: some View {
-        CardChrome(tint: nil, symbol: "bubble.left", title: "\(agentName) has a question") {
+        CardChrome(tint: Trek.ember, symbol: "bubble.left", title: "\(agentName) has a question") {
             ForEach(Array(request.questions.enumerated()), id: \.offset) { qi, q in
                 VStack(alignment: .leading, spacing: 8) {
                     Text(q.question).font(.ui(.body).weight(.medium))
@@ -295,7 +296,7 @@ struct QuestionCard: View {
                         } label: {
                             HStack(alignment: .top, spacing: 10) {
                                 Image(systemName: on ? (q.multi ? "checkmark.square.fill" : "largecircle.fill.circle") : (q.multi ? "square" : "circle"))
-                                    .foregroundStyle(on ? Trek.ember : Trek.muted)
+                                    .foregroundStyle(on ? Trek.accent : Trek.muted)
                                     .font(.system(size: 17))
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(option.label).font(.ui(.subheadline).weight(.semibold)).foregroundStyle(Trek.foreground)
@@ -306,8 +307,8 @@ struct QuestionCard: View {
                                 Spacer(minLength: 0)
                             }
                             .padding(10)
-                            .background(on ? Trek.ember.opacity(0.08) : Color.clear, in: RoundedRectangle(cornerRadius: Trek.corner(10), style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: Trek.corner(10), style: .continuous).strokeBorder(on ? Trek.ember.opacity(0.7) : Trek.foreground.opacity(0.1), lineWidth: 1))
+                            .background(on ? Trek.accent.opacity(0.08) : Color.clear, in: RoundedRectangle(cornerRadius: Trek.corner(10), style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: Trek.corner(10), style: .continuous).strokeBorder(on ? Trek.accent.opacity(0.7) : Trek.foreground.opacity(0.1), lineWidth: 1))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.press)
@@ -370,7 +371,7 @@ struct PlanCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        CardChrome(tint: Trek.plan, symbol: "checklist", title: "\(agentName)'s plan") {
+        CardChrome(tint: Trek.ember, symbol: "checklist", title: "\(agentName)'s plan") {
             ScrollView {
                 MarkdownText(text: request.markdown, size: 15)
             }
@@ -381,7 +382,7 @@ struct PlanCard: View {
                                          .init(color: showAll ? .black : .clear, location: 1)], startPoint: .top, endPoint: .bottom))
             Button(showAll ? "Show less" : "Show the whole plan") { withAnimation(.snappy) { showAll.toggle() } }
                 .font(.ui(.footnote).weight(.medium))
-                .foregroundStyle(Trek.plan)
+                .foregroundStyle(Trek.needsYou)
 
             if revising {
                 TextField("What should change?", text: $feedback, axis: .vertical)

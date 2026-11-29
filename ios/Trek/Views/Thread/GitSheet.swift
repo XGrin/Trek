@@ -167,7 +167,7 @@ struct GitSheet: View {
         } else {
             HStack(spacing: 6) {
                 Label("\(ahead)", systemImage: "arrow.up").foregroundStyle(ahead > 0 ? Trek.foreground : Trek.muted)
-                Label("\(behind)", systemImage: "arrow.down").foregroundStyle(behind > 0 ? Trek.approval : Trek.muted)
+                Label("\(behind)", systemImage: "arrow.down").foregroundStyle(behind > 0 ? Trek.caution : Trek.muted)
             }
             .labelStyle(TightLabel())
             .monospacedDigit()

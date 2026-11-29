@@ -74,7 +74,7 @@ impl IdeWorkbench {
             .as_ref()
             .and_then(|r| ws.git_info.get(r))
             .map_or(0, |g| g.changed);
-        let ember = crate::palette::ember_fill(cx);
+        let (fill, ink) = (crate::palette::accent(cx), crate::palette::on_accent(cx));
         h_flex()
             .h(px(36.))
             .flex_none()
@@ -115,13 +115,13 @@ impl IdeWorkbench {
                                 .h(px(13.))
                                 .px(px(3.))
                                 .rounded_pill()
-                                .bg(ember)
+                                .bg(fill)
                                 .flex()
                                 .items_center()
                                 .justify_center()
                                 .text_size(px(text::META))
                                 .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(crate::palette::on_ember(cx))
+                                .text_color(ink)
                                 .child(if badge > 99 {
                                     "99+".to_string()
                                 } else {

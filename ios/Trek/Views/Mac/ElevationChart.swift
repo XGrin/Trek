@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Basecamp's elevation profile, drawn as the Mac draws it: the climb so far as a mountain with
-/// its ridge, the summit flagged in ember, the hiker standing at "now", and the trail ahead in
+/// its ridge, the summit flagged in the ink, the hiker standing at "now", and the trail ahead in
 /// dots. Touch it to read a stretch ("2–3 PM · 4 prompts · 12m of agent time").
 struct ElevationChart: View, Animatable {
     /// Nil: a trail with no climb yet (the empty state's).
@@ -114,7 +114,7 @@ struct ElevationChart: View, Animatable {
             }
         }
 
-        // The summit flag: a pole and an ember pennant.
+        // The summit flag: a pole and a pennant in the ink (ember is for what needs you).
         if let i = profile?.summit, i < n, heights[i] > 0 {
             let fx = min(xOf(i), nowX), fy = yOf(heights[i])
             ctx.fill(Path(CGRect(x: fx - 0.5, y: fy - 20, width: 1, height: 20)), with: .color(ink.opacity(0.45)))
@@ -123,7 +123,7 @@ struct ElevationChart: View, Animatable {
             pennant.addLine(to: CGPoint(x: fx + 12, y: fy - 16))
             pennant.addLine(to: CGPoint(x: fx + 0.5, y: fy - 12))
             pennant.closeSubpath()
-            ctx.fill(pennant, with: .color(Trek.ember))
+            ctx.fill(pennant, with: .color(Trek.foreground))
         }
 
         // The hiker, where the day stands.

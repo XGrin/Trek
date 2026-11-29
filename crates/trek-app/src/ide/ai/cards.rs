@@ -60,17 +60,18 @@ pub fn approval(
     cx: &App,
 ) -> AnyElement {
     let theme = cx.theme();
-    let amber = palette::amber(cx);
+    // An approval needs the user: ember.
+    let ember = palette::needs_you(cx);
     let respond = |decision: Decision| {
         let (ws, id, rid) = (ws.clone(), thread.to_string(), request_id.to_string());
         move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
             ws.update(cx, |ws, cx| ws.respond(&id, &rid, decision, cx))
         }
     };
-    frame("ai-approval", amber, cx)
+    frame("ai-approval", ember, cx)
         .child(heading(
             Icon::new(crate::assets::Lucide::ShieldCheck),
-            amber,
+            ember,
             format!("{agent} wants to: {title}"),
         ))
         .when(!detail.is_empty(), |el| {
@@ -147,7 +148,8 @@ pub fn questions(
     cx: &App,
 ) -> AnyElement {
     let theme = cx.theme();
-    let ember = palette::ember(cx);
+    // A question needs the user: its frame is ember; a chosen answer wears the accent.
+    let (ember, accent) = (palette::needs_you(cx), palette::accent(cx));
     let mut fields = fields.iter();
     let body = v_flex()
         .gap(px(10.))
@@ -186,11 +188,11 @@ pub fn questions(
                         .rounded(px(fluent::control(radius::CONTROL)))
                         .border_1()
                         .border_color(if on {
-                            ember.opacity(0.7)
+                            accent.opacity(0.7)
                         } else {
                             theme.foreground.opacity(0.1)
                         })
-                        .when(on, |el| el.bg(ember.opacity(0.08)))
+                        .when(on, |el| el.bg(accent.opacity(0.08)))
                         .when(!on, |el| el.hover(|s| s.bg(theme.foreground.opacity(0.04))))
                         .cursor_pointer()
                         .child(
@@ -202,7 +204,7 @@ pub fn questions(
                                 .when(multi, |el| el.rounded(px(radius::TAG)))
                                 .border_1()
                                 .border_color(if on {
-                                    ember
+                                    accent
                                 } else {
                                     theme.foreground.opacity(0.3)
                                 })
@@ -216,7 +218,7 @@ pub fn questions(
                                             .when(!multi, |d| d.rounded_full())
                                             // scale: ok, the box's mark, a glyph
                                             .when(multi, |d| d.rounded(px(1.)))
-                                            .bg(ember),
+                                            .bg(accent),
                                     )
                                 }),
                         )
@@ -385,7 +387,7 @@ pub fn changes(
     let theme = cx.theme();
     let muted = theme.muted_foreground;
     let (green, red) = (palette::emerald(cx), palette::red(cx));
-    let ember = palette::ember(cx);
+    let accent = palette::accent(cx);
     let line = theme.foreground.opacity(0.07);
     let (added, removed) = changes.totals();
     let n = changes.files.len();
@@ -461,7 +463,7 @@ pub fn changes(
                     .w(px(10.))
                     .flex_none()
                     .text_size(px(text::META))
-                    .text_color(ember)
+                    .text_color(accent)
                     .when(!on, |el| el.invisible())
                     .child("✦"),
             )
@@ -510,7 +512,7 @@ pub fn changes(
                     Button::new(SharedString::from(format!("ai-keep-{ix}-{i}")))
                         .xsmall()
                         .ghost()
-                        .text_color(ember)
+                        .text_color(accent)
                         .label("Keep")
                         .on_click(move |_, _, cx| {
                             ws_keep.update(cx, |ws, cx| {

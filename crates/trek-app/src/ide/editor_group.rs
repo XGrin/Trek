@@ -613,7 +613,7 @@ impl IdeWorkbench {
         let line = Self::line(glass, cx);
         let chrome = crate::ui::chrome_bg(glass, cx);
         let editor_bg = crate::ui::panel_bg(glass, cx);
-        let ember = crate::palette::ember(cx);
+        let accent = crate::palette::accent(cx);
         let root = self.workspace.read(cx).ide_root.clone();
         let me = cx.weak_entity();
         let ws = self.workspace.read(cx);
@@ -668,7 +668,7 @@ impl IdeWorkbench {
                                 .left_0()
                                 .right_0()
                                 .h(px(2.))
-                                .bg(ember),
+                                .bg(accent),
                         )
                     })
                     .when(!on, |el| {
@@ -678,7 +678,7 @@ impl IdeWorkbench {
                     .child(if diff {
                         Icon::new(crate::assets::Lucide::FileDiff)
                             .size(px(13.))
-                            .text_color(crate::palette::ember(cx))
+                            .text_color(crate::palette::accent(cx))
                             .into_any_element()
                     } else {
                         crate::file_icon::badge(&name, px(13.), cx)
@@ -695,7 +695,7 @@ impl IdeWorkbench {
                                 .id(("ide-tab-agent", ix))
                                 .test_support()
                                 .text_size(px(text::META))
-                                .text_color(ember)
+                                .text_color(accent)
                                 .tip("Changed by an agent: keep or undo it in the AI side bar")
                                 .child("✦"),
                         )

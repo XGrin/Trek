@@ -1560,7 +1560,7 @@ impl SettingsView {
                                 .test_support()
                                 .text_size(px(text::BODY))
                                 .text_color(if needs_login {
-                                    palette::amber(cx)
+                                    palette::caution(cx)
                                 } else if just_signed_in.is_some() {
                                     palette::emerald(cx)
                                 } else {
@@ -2260,9 +2260,9 @@ impl SettingsView {
                 package_line.unwrap_or(crate::words::words().package_manager)
             ),
         };
-        let (amber, quiet) = (palette::amber(cx), cx.theme().muted_foreground);
+        let (caution, quiet) = (palette::caution(cx), cx.theme().muted_foreground);
         let line = |text: String, failed: bool| {
-            let color = if failed { amber } else { quiet };
+            let color = if failed { caution } else { quiet };
             div()
                 .id(SharedString::from(format!("{name}-media-status")))
                 .test_support()
@@ -2343,7 +2343,7 @@ impl SettingsView {
             // Nothing a button could do: no download for this computer, and no package manager
             // Trek knows a line for (a Linux on a rare processor and distribution).
             (None, Some((false, _))) if plan.is_none() && package_line.is_none() => {
-                (None, Self::status_dot(amber, "Not installed"))
+                (None, Self::status_dot(caution, "Not installed"))
             }
             (None, Some((false, _))) => (
                 None,

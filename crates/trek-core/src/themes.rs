@@ -62,7 +62,7 @@
 //! agents = "letter"                    # "logo" (Trek's), "letter" or "none"
 //!
 //! [dark]                               # and [light]: colours, "#RRGGBB" or "#RRGGBBAA"
-//! accent = "#6BDB9A"                   # buttons, links, selection, the working beacon
+//! accent = "#6BDB9A"                   # links, selection, what's chosen (never "needs you" or the main button: ember)
 //! on_accent = "#06140C"                # text and icons on an accent fill
 //! window = "#0B0D0C"                   # the window behind everything
 //! sidebar = "#0E1110"                  # the sidebar, title bar and tab bars
@@ -287,7 +287,7 @@ pub struct Look {
     /// A mark before what's typed in the composer.
     pub prompt: Option<String>,
     pub hiker: bool,
-    /// The hiker's pack, `0xRRGGBB` (Trek's ember when `None`).
+    /// The hiker's pack, `0xRRGGBB` (Trek's neutral grey when `None`).
     pub hiker_pack: Option<u32>,
     pub marks: Marks,
 }
@@ -1159,6 +1159,14 @@ mod tests {
                 assert!(
                     apart.min(360. - apart) >= 15.,
                     "{} accent hue too near danger",
+                    t.id
+                );
+                // An orange accent would be taken for ember, which means "needs you": a theme
+                // that wants a warm accent takes ember's own values (docs/COLOUR.md).
+                let ember = [0xFF7A3D, 0xEE5A24, 0xC23F0F];
+                assert!(
+                    !(5. ..=45.).contains(&hue(accent)) || ember.contains(&accent),
+                    "{} accent #{accent:06X} is an orange that isn't ember",
                     t.id
                 );
             }

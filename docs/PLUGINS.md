@@ -96,7 +96,7 @@ plugin changes Trek:
 
 | Example | What it is | What it shows |
 |---|---|---|
-| `campfire` | A whole look: ember and woodsmoke at night, parchment by day, answers in a serif, a tent for a prompt, the hiker's pack in ember | `[[theme]]`, `[[effect]]` |
+| `campfire` | A whole look: ember and woodsmoke at night, parchment by day, answers in a serif, a tent for a prompt, the hiker's pack in canvas | `[[theme]]`, `[[effect]]` |
 | `trailhead` | The new-thread screen: a landscape and greeting for the time of day, quick prompts the user writes | `[[replace]]` of `new-thread` embedding `trek:composer`, `{now.…}`, a `[[page]]` that sets state, `app.start`, `composer.plus` |
 | `marmot` | Pip, a marmot at the foot of the sidebar: naps, keeps watch while agents work, whistles when one needs you | a `sidebar.foot` slot with its own pictures, hooks and logic, a `[[command]]` with a key; no permissions |
 | `soft-sounds` | A soft chime when an agent finishes, a knock when one needs you, chosen in its panel | hooks, `trek.sound`, a `[[panel]]`, commands with a key |

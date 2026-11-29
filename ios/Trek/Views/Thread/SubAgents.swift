@@ -65,8 +65,8 @@ struct SubAgentNeedsCard: View {
     @Environment(\.openThread) private var openThread
 
     private var tint: Color {
-        // Amber for anything waiting on you, as on the Mac; plans keep theirs.
-        needs?.kind == .plan ? Trek.plan : Trek.approval
+        // Ember for anything waiting on you, a plan to review too.
+        Trek.needsYou
     }
 
     private var waitsFor: String {

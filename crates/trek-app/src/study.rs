@@ -550,7 +550,7 @@ impl StudyView {
 
     fn map_card(&self, i: usize, t: &Topic, on: bool, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
-        let ember = crate::palette::ember(cx);
+        let accent = crate::palette::accent(cx);
         let mut facts = vec![
             plural(t.claims, "idea", "ideas"),
             plural(t.links, "link", "links"),
@@ -571,11 +571,11 @@ impl StudyView {
             .rounded(px(fluent::surface(radius::CARD)))
             .border_1()
             .border_color(if on {
-                ember.opacity(0.55)
+                accent.opacity(0.55)
             } else {
                 theme.foreground.opacity(0.08)
             })
-            .when(on, |el| el.bg(ember.opacity(0.06)))
+            .when(on, |el| el.bg(accent.opacity(0.06)))
             .cursor_pointer()
             .hover(|s| s.bg(theme.list_hover))
             .child(
@@ -774,7 +774,7 @@ impl Render for StudyView {
                     .gap_2()
                     .items_center()
                     .text_size(px(text::LABEL))
-                    .text_color(crate::palette::amber(cx))
+                    .text_color(crate::palette::caution(cx))
                     .child("Study asks its questions in cards, and cards are off.")
                     .child(
                         Button::new("study-cards-settings")
@@ -801,7 +801,7 @@ impl Render for StudyView {
                 .gap_2()
                 .items_center()
                 .text_size(px(text::LABEL))
-                .text_color(crate::palette::amber(cx))
+                .text_color(crate::palette::caution(cx))
                 .child("Study needs an agent that can read files, and none is signed in.")
                 .child(
                     Button::new("study-agents-settings")
@@ -948,17 +948,17 @@ fn action_chip(id: &'static str, icon: L, label: &'static str, cx: &App) -> Chip
 /// The square that says a file or map goes with the next session; its tick fades in.
 fn tick_box(id: SharedString, on: bool, cx: &App) -> AnyElement {
     let theme = cx.theme();
-    let ember = crate::palette::ember(cx);
+    let accent = crate::palette::accent(cx);
     div()
         .size(px(16.))
         .rounded(px(radius::TAG))
         .border_1()
         .border_color(if on {
-            ember
+            accent
         } else {
             theme.foreground.opacity(0.25)
         })
-        .when(on, |el| el.bg(ember))
+        .when(on, |el| el.bg(accent))
         .flex()
         .items_center()
         .justify_center()
@@ -985,7 +985,7 @@ fn tick_box(id: SharedString, on: bool, cx: &App) -> AnyElement {
 /// tick that includes it.
 fn file_card(id: SharedString, icon: L, name: String, meta: String, on: bool, cx: &App) -> Chip {
     let theme = cx.theme();
-    let ember = crate::palette::ember(cx);
+    let accent = crate::palette::accent(cx);
     h_flex()
         .id(id.clone())
         .test_support()
@@ -996,11 +996,11 @@ fn file_card(id: SharedString, icon: L, name: String, meta: String, on: bool, cx
         .rounded(px(fluent::surface(radius::CARD)))
         .border_1()
         .border_color(if on {
-            ember.opacity(0.55)
+            accent.opacity(0.55)
         } else {
             theme.foreground.opacity(0.08)
         })
-        .when(on, |el| el.bg(ember.opacity(0.06)))
+        .when(on, |el| el.bg(accent.opacity(0.06)))
         .cursor_pointer()
         .hover(|s| s.bg(theme.list_hover))
         .child(

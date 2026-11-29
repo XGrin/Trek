@@ -2052,7 +2052,7 @@ impl PhonePanel {
         let theme = cx.theme().clone();
         let color = |tone: Tone| match tone {
             Tone::Good => crate::palette::emerald(cx),
-            Tone::Wait => crate::palette::amber(cx),
+            Tone::Wait => crate::palette::caution(cx),
             Tone::Bad => crate::palette::red(cx),
             Tone::Quiet => theme.muted_foreground,
         };
@@ -2116,7 +2116,7 @@ impl PhonePanel {
                 .child(
                     Icon::new(IconName::CircleAlert)
                         .xsmall()
-                        .text_color(crate::palette::amber(cx)),
+                        .text_color(crate::palette::caution(cx)),
                 )
                 .child(div().flex_1().min_w_0().child(line))
                 .when_some(fix, |row, fix| {
@@ -2188,7 +2188,7 @@ impl PhonePanel {
 
     fn strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let theme = cx.theme().clone();
-        let ember = crate::palette::ember(cx);
+        let accent = crate::palette::accent(cx);
         let row = |id: &'static str| {
             h_flex()
                 .id(id)
@@ -2208,8 +2208,8 @@ impl PhonePanel {
         {
             return Some(
                 row("phone-agent-strip")
-                    .bg(ember.opacity(0.1))
-                    .child(Icon::new(Lucide::Sparkles).xsmall().text_color(ember))
+                    .bg(accent.opacity(0.1))
+                    .child(Icon::new(Lucide::Sparkles).xsmall().text_color(accent))
                     .child(
                         div()
                             .flex_shrink_0()
@@ -2513,7 +2513,7 @@ impl Render for PhonePanel {
                         .gap_2()
                         .border_b_1()
                         .border_color(theme.border)
-                        .bg(crate::palette::amber(cx).opacity(0.08))
+                        .bg(crate::palette::caution(cx).opacity(0.08))
                         .child(Icon::new(IconName::CircleAlert).xsmall())
                         .child(
                             div()

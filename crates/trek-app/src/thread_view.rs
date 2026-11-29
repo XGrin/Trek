@@ -10,8 +10,8 @@ use crate::ui::Tip as _;
 use crate::workspace::{ForkAt, ItemRef, Scope, Workspace, WorkspaceEvent};
 use crate::workspace::{LineageRow, TaskState, ThreadState};
 use gpui_kit::component::StyledExt as _;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::button::{Button, ButtonCustomVariant};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::message_scroller::{MessageScroller, MessageScrollerState};
@@ -2676,7 +2676,7 @@ impl ThreadView {
                                                         el.child(
                                                             div()
                                                                 .flex_none()
-                                                                .text_color(theme.primary)
+                                                                .text_color(palette::accent(cx))
                                                                 .font_weight(FontWeight::SEMIBOLD)
                                                                 .child(mark),
                                                         )
@@ -2802,7 +2802,7 @@ impl ThreadView {
                     let color = if v.passed {
                         palette::emerald(cx)
                     } else {
-                        palette::amber(cx)
+                        palette::red(cx)
                     };
                     let n = v.commands.len();
                     let tip = format!(
@@ -3206,8 +3206,8 @@ impl ThreadView {
                 // Open, it shows what it's doing while it works, and its answer once it's done.
                 let expandable = has_result || sub.activity.is_some();
                 let dot = match sub.state {
-                    TaskState::Running => palette::sky(cx),
-                    TaskState::NeedsYou => palette::amber(cx),
+                    TaskState::Running => palette::working(cx),
+                    TaskState::NeedsYou => palette::needs_you(cx),
                     TaskState::Done => palette::emerald(cx),
                     TaskState::Failed => palette::red(cx),
                     TaskState::Cancelled => muted.opacity(0.7),
@@ -3621,7 +3621,7 @@ impl ThreadView {
             ) => {
                 let turn =
                     live.is_some_and(|l| trek_core::rewind::turn_start(&l.items, ix).is_some());
-                let amber = palette::amber(cx);
+                let tone = palette::caution(cx);
                 let when = limit_when(&scope, resets_at, at.workspace.read(cx).now());
                 let words = SharedString::from(text);
                 column(
@@ -3642,13 +3642,13 @@ impl ThreadView {
                                 .child(
                                     Icon::new(crate::assets::Lucide::Gauge)
                                         .small()
-                                        .text_color(amber),
+                                        .text_color(tone),
                                 )
                                 .child(
                                     div()
                                         .flex_none()
                                         .font_medium()
-                                        .text_color(amber)
+                                        .text_color(tone)
                                         .child("Usage limit reached"),
                                 )
                                 .child(div().min_w_0().truncate().text_color(muted).child(when)),
@@ -3748,8 +3748,9 @@ impl ThreadView {
                     // A thread this one started (or handed off to): who runs it and how it's doing.
                     Some(state) => {
                         let dot = match state {
-                            ThreadState::Working => palette::sky(cx),
-                            ThreadState::NeedsApproval | ThreadState::Paused => palette::amber(cx),
+                            ThreadState::Working => palette::working(cx),
+                            ThreadState::NeedsApproval => palette::needs_you(cx),
+                            ThreadState::Paused => palette::caution(cx),
                             ThreadState::Finished => palette::emerald(cx),
                             ThreadState::Failed => palette::red(cx),
                         };
@@ -4377,12 +4378,9 @@ impl ThreadView {
             .collect::<Vec<_>>()
             .into_iter();
         let theme = cx.theme().clone();
-        // One accent on Windows: the selection bar and the card's primary button wear `send`.
-        let accent = if fluent::WINDOWS {
-            palette::send(cx)
-        } else {
-            palette::ember(cx)
-        };
+        // A chosen answer wears the accent (the ink, or a theme's own); ember is kept for the card's
+        // main button.
+        let accent = palette::accent(cx);
         let complete = self.card_answers(&request_id, &questions, cx).is_some();
         let picks = self
             .workspace
@@ -4873,12 +4871,9 @@ impl ThreadView {
                     ws.update(cx, |ws, cx| ws.respond(&id, &rid, decision, cx));
                 }
             };
-            let amber = palette::amber(cx);
-            let (ink, tint) = if fluent::WINDOWS {
-                fluent::verdict(fluent::Verdict::Caution, cx)
-            } else {
-                (amber, amber.opacity(0.07))
-            };
+            // An approval needs the user: ember, on every platform and in every theme.
+            let tone = palette::needs_you(cx);
+            let (ink, tint) = (palette::needs_you_text(cx), tone.opacity(0.07));
             return Some(
                 h_flex()
                     .w_full()
@@ -4893,7 +4888,7 @@ impl ThreadView {
                             .p_3()
                             .rounded(px(fluent::surface(theme.radius_lg.as_f32())))
                             .border_1()
-                            .border_color(fluent::stroke(amber.opacity(0.6), cx))
+                            .border_color(fluent::stroke(tone.opacity(0.6), cx))
                             .bg(tint)
                             .child(
                                 h_flex()
@@ -5189,23 +5184,10 @@ fn chip_button(button: Button, cx: &App) -> Button {
     }
 }
 
-/// A card's main action: the theme's primary on the Mac, `send` with white text on Windows. The
-/// kit fades a custom button's fill, so `bg` sets it; while `off`, the kit's disabled look stands.
-fn go_button(button: Button, off: bool, cx: &App) -> Button {
-    if !fluent::WINDOWS {
-        return button.primary();
-    }
-    let send = palette::send(cx);
-    let button = card_button(
-        button.custom(
-            ButtonCustomVariant::new(cx)
-                .color(send)
-                .foreground(gpui_kit::white())
-                .hover(send.opacity(0.9))
-                .active(send.opacity(0.8)),
-        ),
-    );
-    if off { button } else { button.bg(send) }
+/// A card's main action ("Approve and start", Allow, Submit): the theme's primary, ember on every
+/// platform and in every theme. While `off`, the kit's disabled look stands.
+fn go_button(button: Button, _off: bool, _cx: &App) -> Button {
+    button.primary()
 }
 
 /// What a sub-agent row shows.
