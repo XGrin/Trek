@@ -92,6 +92,8 @@ const MODEL_PANEL_W: f32 = 360.;
 const MODEL_ROW_CHROME: f32 = 39. + 8. + 18. + 8. + 12.;
 /// The tick on the chosen row, and its gap.
 const MODEL_ROW_TICK: f32 = 8. + 13.;
+/// The star beside a row's name (shown on hover, or when it's a favourite), and its gap.
+const MODEL_ROW_STAR: f32 = 8. + 12.;
 /// What the model menu's "Model" row gives the model's name: its 260 px less the padding, the
 /// agent's icon, "Model" (about 38), the chevron and the gaps (measured on screen).
 const MODEL_VALUE_W: f32 = 144.;
@@ -1070,7 +1072,9 @@ fn model_panel<H: PickerHost>(
             )
         })
         .collect();
-    let cuts = model_names::middle_cuts(&shown, row_text_width(cx));
+    let measure = row_text_width(cx);
+    let cuts = model_names::middle_cuts(&shown, &measure);
+    let shown_w: Vec<f32> = shown.iter().map(|(_, w)| *w).collect();
     let shown: Vec<String> = shown.into_iter().map(|(n, _)| n.to_string()).collect();
     let keyed = host.pickers_ref().model_keyed;
     let model_scroll = host.pickers_ref().model_scroll.clone();
@@ -1104,29 +1108,43 @@ fn model_panel<H: PickerHost>(
         let cut = cuts[i].clone();
         // The whole name over a row the keyboard is on, in place of the cut one (as a Mac's
         // table shows a cell's whole text): the rows around it stay in view.
+        // Where the whole name fits before the tick (over the star's room, the star not shown),
+        // it's simply the row's own text, on the row's own fill; past the row, a box.
+        let fits_row = !is_fav && measure(&whole) <= shown_w[i] + MODEL_ROW_STAR;
         let key_tip = (keyed && i == cursor && cut.is_some()).then(|| {
+            let windows = if fluent::WINDOWS { 3. } else { 0. };
+            let full = h_flex()
+                .id("model-full-name")
+                .test_support()
+                .font_family(theme.font_family.clone())
+                .rounded(px(fluent::control(radius::BUTTON)))
+                .text_size(px(text::BODY))
+                .whitespace_nowrap()
+                .child(whole.clone());
+            let full = if fits_row {
+                full.h(px(28.))
+                    .px(px(9.))
+                    .bg(look::card_fill(cx).blend(look::chip_fill(cx)))
+            } else {
+                full.h(px(26.))
+                    .px(px(8.))
+                    .bg(theme.popover)
+                    .text_color(theme.popover_foreground)
+                    .border_1()
+                    .border_color(theme.border)
+                    .shadow_lg()
+            };
+            let offset = if fits_row {
+                point(px(windows), px(0.))
+            } else {
+                point(px(windows), px(1.))
+            };
             div().absolute().top_0().left_0().child(
                 deferred(
                     anchored()
-                        .offset(point(px(if fluent::WINDOWS { 3. } else { 0. }), px(1.)))
+                        .offset(offset)
                         .snap_to_window_with_margin(px(8.))
-                        .child(
-                            h_flex()
-                                .id("model-full-name")
-                                .test_support()
-                                .h(px(26.))
-                                .font_family(theme.font_family.clone())
-                                .bg(theme.popover)
-                                .text_color(theme.popover_foreground)
-                                .border_1()
-                                .border_color(theme.border)
-                                .shadow_lg()
-                                .rounded(px(fluent::control(radius::BUTTON)))
-                                .px(px(8.))
-                                .text_size(px(text::BODY))
-                                .whitespace_nowrap()
-                                .child(whole.clone()),
-                        ),
+                        .child(full),
                 )
                 .with_priority(gpui_kit::base::POPUP_PRIORITY + 1),
             )
