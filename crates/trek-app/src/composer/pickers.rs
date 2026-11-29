@@ -3,6 +3,7 @@
 //! its menu, the context ring, and the `/`, `@` and `$` picker over the text. Each composer keeps
 //! a `Pickers` and implements `PickerHost`; the functions here draw and drive them for it.
 
+use super::model_names;
 use super::{default_model, hand_icon, look, model_name, same_model};
 use crate::fluent;
 use crate::mentions::{self, PickIcon, PickItem, PickKind, Trigger};
@@ -55,6 +56,11 @@ pub struct Pickers {
     pub picked: usize,
     /// The model the keyboard is on in the model list (↑ ↓, ↩ picks it).
     model_cursor: usize,
+    /// Whether ↑ ↓ put it there since the list came up: then a row whose name is cut shows the
+    /// whole name beside it, as hovering it does.
+    model_keyed: bool,
+    /// The model list's scroll, kept on the row the keyboard is on.
+    model_scroll: ScrollHandle,
     /// Project files for `@`: indexed per folder, and again once they're `INDEX_TTL` old
     /// (the agent creates and deletes files while the app is open).
     file_index: Option<(PathBuf, Arc<Vec<String>>)>,
@@ -79,6 +85,13 @@ const PANEL_MOST: f32 = 440.;
 const PANEL_LEAST: f32 = 220.;
 /// A panel's header (where its models come from, the search box) and edges, around its list.
 const PANEL_CHROME: f32 = 78.;
+/// The model panel's width.
+const MODEL_PANEL_W: f32 = 360.;
+/// What a model row's name has beside it, across the panel: the rail (its 30 px buttons, padding
+/// and hairline), the list's padding, the row's own, the star and the gaps between them.
+const MODEL_ROW_CHROME: f32 = 39. + 8. + 18. + 8. + 12.;
+/// The tick on the chosen row, and its gap.
+const MODEL_ROW_TICK: f32 = 8. + 13.;
 
 /// Which side of its pill the model menu opens on, and how tall its panels may be there.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -145,6 +158,8 @@ impl Pickers {
             trigger: None,
             picked: 0,
             model_cursor: 0,
+            model_keyed: false,
+            model_scroll: ScrollHandle::new(),
             file_index: None,
             indexed_at: None,
             indexing: None,
@@ -273,6 +288,8 @@ pub fn model_pill<H: PickerHost>(
         .as_deref()
         .map(|m| model_name(&models, m))
         .or_else(|| default_model(&models).map(|m| m.name.clone()))
+        // As the model list has it: "Gemini 3.1 Pro", not "Google/Gemini 3.1 Pro".
+        .map(|n| model_names::row_name(&n).to_string())
         .unwrap_or_else(|| prefs.agent.display_name());
     // An effort the model ignores isn't drawn (a model on this computer has none to give).
     let has_effort = {
@@ -409,6 +426,7 @@ fn close_model_menu<H: PickerHost>(this: &mut H, cx: &mut Context<H>) {
     p.model_open = false;
     p.sub = None;
     p.model_cursor = 0;
+    p.model_keyed = false;
     p.model_fetches.clear();
     this.overlay_changed(cx);
     cx.notify();
@@ -493,10 +511,11 @@ fn model_menu<H: PickerHost>(host: &mut H, fit: MenuFit, cx: &mut Context<H>) ->
                 .child(look::row_icon(ui::agent_glyph(&prefs.agent, cx)))
                 .child(div().flex_1().child("Model"))
                 .child(
+                    // Its name as its row in the list has it, without the provider.
                     div().text_color(muted).max_w(px(120.)).truncate().child(
                         current
                             .as_deref()
-                            .map(|c| model_name(&models, c))
+                            .map(|c| model_names::row_name(&model_name(&models, c)).to_string())
                             .unwrap_or_default(),
                     ),
                 )
@@ -716,12 +735,11 @@ fn model_choices<H: PickerHost>(host: &H, prefs: &Prefs, cx: &App) -> Choices {
     };
     let list: Vec<(AgentId, ModelInfo)> = list
         .into_iter()
-        .filter(|(_, m)| {
-            query.is_empty()
-                || m.name.to_lowercase().contains(&query)
-                || m.id.to_lowercase().contains(&query)
-        })
+        .filter(|(_, m)| model_names::search_matches(&query, &m.name, &m.id))
         .collect();
+    // An agent that serves many providers' models ("Google/Gemini 3.1 Pro", OpenRouter's
+    // "Google: …") has them under one label each; ↑ ↓ go through them in that order.
+    let list = model_names::group_by_provider(list, |(_, m)| m.name.as_str());
     let has_exact_match = list
         .iter()
         .any(|(_, m)| m.id.eq_ignore_ascii_case(&query_clean));
@@ -785,9 +803,17 @@ fn model_key<H: PickerHost>(
         return key != "enter";
     }
     let at = host.pickers_ref().model_cursor.min(n - 1);
+    let names: Vec<&str> = choices.list.iter().map(|(_, m)| m.name.as_str()).collect();
+    let keep_in_view = |host: &mut H, to: usize| {
+        let p = host.pickers();
+        p.model_cursor = to;
+        p.model_keyed = true;
+        p.model_scroll
+            .scroll_to_item(model_names::child_index(&names, to));
+    };
     match key {
-        "up" => host.pickers().model_cursor = (at + n - 1) % n,
-        "down" => host.pickers().model_cursor = (at + 1) % n,
+        "up" => keep_in_view(host, (at + n - 1) % n),
+        "down" => keep_in_view(host, (at + 1) % n),
         _ => {
             let chosen = match choices.list.get(at) {
                 Some((agent, m)) => Some((agent.clone(), m.id.clone())),
@@ -941,6 +967,7 @@ fn model_panel<H: PickerHost>(
                 let p = this.pickers();
                 p.rail = Some(target.clone());
                 p.model_cursor = 0;
+                p.model_keyed = false;
                 // The search keeps the keyboard when another agent's list comes up.
                 if !matches!(target, Rail::Unready(_)) {
                     show_model_panel(this, window, cx);
@@ -994,57 +1021,161 @@ fn model_panel<H: PickerHost>(
         ));
     }
 
-    let rows = list.into_iter().enumerate().map(|(i, (agent, m))| {
-        let selected = agent == prefs.agent && current.is_some_and(|c| same_model(c, &m.id));
+    // What each row shows: its name without the provider its group's label says, cut in the
+    // middle where it's still too long for the row, as the row's font measures it.
+    let selected_at: Vec<bool> = list
+        .iter()
+        .map(|(agent, m)| *agent == prefs.agent && current.is_some_and(|c| same_model(c, &m.id)))
+        .collect();
+    let names: Vec<&str> = list.iter().map(|(_, m)| m.name.as_str()).collect();
+    let labels: Vec<Option<String>> = (0..names.len())
+        .map(|i| model_names::group_label_before(&names, i).map(String::from))
+        .collect();
+    let shown: Vec<(&str, f32)> = names
+        .iter()
+        .zip(&selected_at)
+        .map(|(name, selected)| {
+            let tick = if *selected { MODEL_ROW_TICK } else { 0. };
+            let windows = if fluent::WINDOWS { 3. } else { 0. };
+            (
+                model_names::row_name(name),
+                MODEL_PANEL_W - MODEL_ROW_CHROME - tick - windows,
+            )
+        })
+        .collect();
+    let cuts = {
+        let ts = cx.text_system().clone();
+        let font_id = ts.resolve_font(&font(theme.font_family.clone()));
+        let size = px(text::BODY);
+        model_names::middle_cuts(&shown, |t: &str| {
+            t.chars()
+                .map(|c| {
+                    ts.advance(font_id, size, c)
+                        .map_or(0., |a| f32::from(a.width))
+                })
+                .sum()
+        })
+    };
+    let shown: Vec<String> = shown.into_iter().map(|(n, _)| n.to_string()).collect();
+    let keyed = host.pickers_ref().model_keyed;
+    let model_scroll = host.pickers_ref().model_scroll.clone();
+    let mut rows: Vec<AnyElement> = Vec::with_capacity(list.len() + 8);
+    for (i, (agent, m)) in list.into_iter().enumerate() {
+        // A quiet label over each provider's rows, as "Models through …" over the panel.
+        if let Some(label) = &labels[i] {
+            rows.push(
+                div()
+                    .id(SharedString::from(format!("model-group-{label}")))
+                    .test_support()
+                    // In the scrolling list, or the list shrinks it away.
+                    .flex_none()
+                    .px(px(9.))
+                    .pt(px(if i == 0 { 4. } else { 10. }))
+                    .pb(px(3.))
+                    .text_size(px(text::LABEL))
+                    .text_color(theme.muted_foreground)
+                    .truncate()
+                    .aria_label(label.clone())
+                    .child(label.clone())
+                    .into_any_element(),
+            );
+        }
+        let selected = selected_at[i];
         let fav_key = format!("{}/{}", agent.key(), m.id);
         let is_fav = favorites.contains(&fav_key);
         let id = m.id.clone();
         let agent2 = agent.clone();
-        look::picked_row(
-            SharedString::from(format!("m-{}-{}", agent.key(), m.id)),
-            selected,
-            cx,
-        )
-        .test_support()
-        .group("model-row")
-        .when(i == cursor, |el| el.bg(look::chip_fill(cx)))
-        .child(div().flex_1().min_w_0().truncate().child(m.name.clone()))
-        .child(
-            div()
-                .id(SharedString::from(format!("fav-{fav_key}")))
-                .when(!is_fav, |el| {
-                    el.invisible().group_hover("model-row", |s| s.visible())
-                })
-                .child(
-                    Icon::new(if is_fav {
-                        IconName::StarFill
-                    } else {
-                        IconName::Star
-                    })
-                    .xsmall()
-                    .text_color(theme.muted_foreground),
+        let whole = shown[i].clone();
+        let cut = cuts[i].clone();
+        // The whole name beside a row the keyboard is on, as hovering it shows.
+        let key_tip = (keyed && i == cursor && cut.is_some()).then(|| {
+            div().absolute().top_0().left_0().child(
+                deferred(
+                    anchored()
+                        .offset(point(px(14.), px(31.)))
+                        .snap_to_window_with_margin(px(8.))
+                        .child(
+                            div()
+                                .id("model-full-name")
+                                .test_support()
+                                .font_family(theme.font_family.clone())
+                                .bg(theme.popover)
+                                .text_color(theme.popover_foreground)
+                                .border_1()
+                                .border_color(theme.border)
+                                .shadow_lg()
+                                .rounded(theme.radius)
+                                .py(px(3.))
+                                .px(px(8.))
+                                .text_size(px(text::LABEL))
+                                .whitespace_nowrap()
+                                .child(whole.clone()),
+                        ),
                 )
-                .on_click(cx.listener(move |this: &mut H, _, _, cx| {
-                    cx.stop_propagation();
-                    let key = fav_key.clone();
-                    this.workspace().update(cx, |ws, cx| {
-                        let favs = &mut ws.settings.general.favorite_models;
-                        if let Some(i) = favs.iter().position(|f| *f == key) {
-                            favs.remove(i);
+                .with_priority(gpui_kit::base::POPUP_PRIORITY + 1),
+            )
+        });
+        rows.push(
+            look::picked_row(
+                SharedString::from(format!("m-{}-{}", agent.key(), m.id)),
+                selected,
+                cx,
+            )
+            .test_support()
+            .group("model-row")
+            // The whole name, provider and all, as a screen reader says it.
+            .aria_label(model_names::spoken_name(&m.name))
+            .when(i == cursor, |el| el.bg(look::chip_fill(cx)))
+            .when(cut.is_some(), |el| el.tip(whole.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    // Should the measure be off by a hair, the middle goes here too, not the end.
+                    .text_ellipsis_middle()
+                    .child(cut.unwrap_or(whole)),
+            )
+            .children(key_tip)
+            .child(
+                div()
+                    .id(SharedString::from(format!("fav-{fav_key}")))
+                    .when(!is_fav, |el| {
+                        el.invisible().group_hover("model-row", |s| s.visible())
+                    })
+                    .child(
+                        Icon::new(if is_fav {
+                            IconName::StarFill
                         } else {
-                            favs.push(key);
-                        }
-                        ws.save_settings(cx);
-                    });
-                })),
-        )
-        .when(selected, |el| {
-            el.child(Icon::new(IconName::Check).size(px(13.)))
-        })
-        .on_click(cx.listener(move |this: &mut H, _, _, cx| {
-            pick_model(this, agent2.clone(), id.clone(), cx);
-        }))
-    });
+                            IconName::Star
+                        })
+                        .xsmall()
+                        .text_color(theme.muted_foreground),
+                    )
+                    .on_click(cx.listener(move |this: &mut H, _, _, cx| {
+                        cx.stop_propagation();
+                        let key = fav_key.clone();
+                        this.workspace().update(cx, |ws, cx| {
+                            let favs = &mut ws.settings.general.favorite_models;
+                            if let Some(i) = favs.iter().position(|f| *f == key) {
+                                favs.remove(i);
+                            } else {
+                                favs.push(key);
+                            }
+                            ws.save_settings(cx);
+                        });
+                    })),
+            )
+            .when(selected, |el| {
+                el.child(Icon::new(IconName::Check).size(px(13.)))
+            })
+            .on_click(cx.listener(move |this: &mut H, _, _, cx| {
+                pick_model(this, agent2.clone(), id.clone(), cx);
+            }))
+            .into_any_element(),
+        );
+    }
 
     let search = host.pickers_ref().model_search.clone();
     // What an empty list says, and where to put it right: a provider that gave no models (not
@@ -1089,7 +1220,7 @@ fn model_panel<H: PickerHost>(
     let unready_panel = matches!(rail, Rail::Unready(_));
     look::surface(cx)
         .p_0()
-        .w(px(360.))
+        .w(px(MODEL_PANEL_W))
         .child(
             h_flex().items_start().child(rail_col).child(
                 v_flex()
@@ -1124,6 +1255,7 @@ fn model_panel<H: PickerHost>(
                     .child(
                         v_flex()
                             .id("model-list")
+                            .track_scroll(&model_scroll)
                             .p(px(4.))
                             .max_h(px((room - PANEL_CHROME).min(360.)))
                             .overflow_y_scroll()
@@ -1716,6 +1848,7 @@ pub fn picker_key<H: PickerHost>(
         }
         if !ks.modifiers.secondary() && !ks.modifiers.alt && !ks.modifiers.control {
             host.pickers().model_cursor = 0;
+            host.pickers().model_keyed = false;
             if let Some(typed) = ks
                 .key_char
                 .as_deref()

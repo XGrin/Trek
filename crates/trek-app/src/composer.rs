@@ -36,6 +36,7 @@ mod checks_bar;
 mod compact_chip;
 pub(crate) mod look;
 mod machine_chip;
+mod model_names;
 pub use machine_chip::reach_dot;
 mod machine_upload;
 pub mod pickers;
