@@ -121,7 +121,7 @@ pub fn selection_bar(selected: bool, cx: &App) -> Option<Div> {
                     .w(px(BAR_WIDTH))
                     .h(px(BAR_HEIGHT))
                     .rounded_full()
-                    .bg(crate::palette::send(cx)),
+                    .bg(crate::palette::accent(cx)),
             )
     })
 }
@@ -148,8 +148,9 @@ pub const fn verdict_rgb(kind: Verdict, dark: bool) -> (u32, u32) {
         (Verdict::Success, false) => (0x0F7B0F, 0xDFF6DD),
         // Greener than Windows' own olive #393D1B, which reads as a different hue from the design's.
         (Verdict::Success, true) => (0x6CCB5F, 0x17351F),
-        (Verdict::Caution, false) => (0x9D5D00, 0xFFF4CE),
-        (Verdict::Caution, true) => (0xFCE100, 0x433519),
+        // A caution is neutral, as on the Mac: Trek has no amber, and ember means "needs you".
+        (Verdict::Caution, false) => (0x1A1A1C, 0xEFEEEB),
+        (Verdict::Caution, true) => (0xE4E4E7, 0x27272A),
         (Verdict::Critical, false) => (0xC42B1C, 0xFDE7E9),
         (Verdict::Critical, true) => (0xFF99A4, 0x442726),
         (Verdict::Informational, false) => (0x005FB7, 0xE5F1FB),

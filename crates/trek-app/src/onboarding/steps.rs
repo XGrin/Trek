@@ -280,7 +280,7 @@ pub(crate) fn node_setup_card(ws: &Entity<Workspace>, cx: &App) -> Option<AnyEle
     let warn = || {
         Icon::new(IconName::TriangleAlert)
             .size(px(18.))
-            .text_color(palette::amber(cx))
+            .text_color(palette::caution(cx))
             .into_any_element()
     };
     let content = match &setup {
@@ -839,7 +839,7 @@ impl Onboarding {
                                         .truncate()
                                         .text_size(px(text::BODY))
                                         .text_color(if a.state == AgentState::NotSignedIn {
-                                            palette::amber(cx)
+                                            palette::caution(cx)
                                         } else {
                                             theme.muted_foreground
                                         })
@@ -1315,7 +1315,7 @@ impl Onboarding {
     pub(super) fn approvals_step(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
         let current = self.workspace.read(cx).settings.general.hand_holding;
-        let ember = palette::ember(cx);
+        let accent = palette::accent(cx);
         let rows: Vec<AnyElement> = HandHolding::ALL
             .into_iter()
             .map(|h| {
@@ -1326,7 +1326,7 @@ impl Onboarding {
                     .rounded_full()
                     .border_1()
                     .border_color(if selected {
-                        ember
+                        accent
                     } else {
                         theme.foreground.opacity(0.25)
                     })
@@ -1334,7 +1334,7 @@ impl Onboarding {
                     .items_center()
                     .justify_center()
                     .when(selected, |el| {
-                        el.child(div().size(px(8.)).rounded_full().bg(ember))
+                        el.child(div().size(px(8.)).rounded_full().bg(accent))
                     });
                 let detail = if locked {
                     "No prompts and no sandbox. Unlock it later in Settings › Permissions."
@@ -1697,7 +1697,7 @@ impl Onboarding {
                     if is_sel {
                         Icon::new(IconName::Check)
                             .size(px(15.))
-                            .text_color(palette::ember(cx))
+                            .text_color(palette::accent(cx))
                             .into_any_element()
                     } else {
                         div().into_any_element()

@@ -143,7 +143,8 @@ function hitRate(g, w, h) {
     g.stroke();
   }
   const rate = (x) => (x < 0.25 ? 0.82 : x < 0.3 ? 0.05 + (x - 0.25) * 12 : x < 0.5 ? 0.78 : x < 0.75 ? 0.9 : x < 0.77 ? 0.86 : 0.93);
-  g.strokeStyle = '#e85d1f';
+  // A chart's one series: blue, not ember (ember is for what needs you).
+  g.strokeStyle = '#2b6cc4';
   g.lineWidth = 4 * u;
   g.beginPath();
   for (let i = 0; i <= 200; i++) {

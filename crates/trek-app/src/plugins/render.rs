@@ -409,7 +409,9 @@ impl At<'_> {
 pub fn token(t: Token, cx: &App) -> Hsla {
     let theme = cx.theme();
     match t {
-        Token::Accent => theme.primary,
+        // A plugin's "accent" is the theme's accent (the ink in Trek's own): ember is kept for
+        // what needs the user.
+        Token::Accent => crate::palette::accent(cx),
         Token::OnAccent => theme.primary_foreground,
         Token::Text => theme.foreground,
         Token::Muted => theme.muted_foreground,
@@ -419,7 +421,7 @@ pub fn token(t: Token, cx: &App) -> Hsla {
         Token::Raised => theme.popover,
         Token::Border => theme.border,
         Token::Positive => crate::palette::emerald(cx),
-        Token::Warning => crate::palette::amber(cx),
+        Token::Warning => crate::palette::caution(cx),
         Token::Danger => crate::palette::red(cx),
     }
 }
@@ -712,7 +714,11 @@ fn node(n: &Node, scope: &Scope, at: &At, count: &mut usize, cx: &App) -> AnyEle
             let v: f32 = scope.text(value).trim().parse().unwrap_or(0.);
             let m: f32 = scope.text(max).trim().parse().unwrap_or(1.);
             let share = if m > 0. { (v / m).clamp(0., 1.) } else { 0. };
-            let fill = n.style.fg.map(|c| paint(c, cx)).unwrap_or(theme.primary);
+            let fill = n
+                .style
+                .fg
+                .map(|c| paint(c, cx))
+                .unwrap_or(crate::palette::accent(cx));
             let el = styled(
                 div()
                     .h(px(4.))
@@ -735,7 +741,11 @@ fn node(n: &Node, scope: &Scope, at: &At, count: &mut usize, cx: &App) -> AnyEle
                 .filter_map(|v| v.as_f64().map(|f| f as f32))
                 .take(400)
                 .collect();
-            let colour = n.style.fg.map(|c| paint(c, cx)).unwrap_or(theme.primary);
+            let colour = n
+                .style
+                .fg
+                .map(|c| paint(c, cx))
+                .unwrap_or(crate::palette::accent(cx));
             let el = styled(div().h(px(18.)).w(px(64.)), n, cx).child(
                 canvas(
                     |_, _, _| {},

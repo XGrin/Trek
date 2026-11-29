@@ -46,7 +46,7 @@ test('a limit says what is left, coloured as the Mac colours it', () => {
   assert.equal(left(120), 0);
   assert.equal(left(0.4), 100);
   assert.equal(usedTone(69), '');
-  assert.equal(usedTone(70), 'approval');
+  assert.equal(usedTone(70), 'caution');
   assert.equal(usedTone(90), 'failed');
   const usage = { providers: [{ limits: [{ label: 'a', percent: 12 }, { label: 'b', percent: 64 }] }, { limits: [] }] };
   assert.equal(peak(usage), 64);
@@ -184,8 +184,8 @@ test('the rules’ and requests’ words', () => {
   assert.equal(phrase('Edit file'), 'change files');
   assert.equal(phrase('Fetch'), 'go online');
   assert.equal(phrase('mcp__github__create_issue'), 'use mcp__github__create_issue');
-  assert.deepEqual(reviewLook({ status: 'needs_you', label: 'Question' }), { icon: 'question', tone: 'approval' });
-  assert.deepEqual(reviewLook({ status: 'needs_you', label: 'Something new' }), { icon: 'alert', tone: 'approval' });
+  assert.deepEqual(reviewLook({ status: 'needs_you', label: 'Question' }), { icon: 'question', tone: 'needs' });
+  assert.deepEqual(reviewLook({ status: 'needs_you', label: 'Something new' }), { icon: 'alert', tone: 'needs' });
   assert.deepEqual(reviewLook({ status: 'failed' }), { icon: 'mac-circle-x', tone: 'failed' });
   assert.deepEqual(reviewLook({ status: 'done' }), { icon: 'mac-circle-check', tone: 'done' });
 });

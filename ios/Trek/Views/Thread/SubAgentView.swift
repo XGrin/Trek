@@ -244,7 +244,7 @@ struct SubAgentView: View {
     /// Its parent's thread waits on the user: the request is there, under this sheet.
     private var asking: some View {
         HStack(spacing: 10) {
-            Image(systemName: "hand.raised.fill").foregroundStyle(Trek.approval)
+            Image(systemName: "hand.raised.fill").foregroundStyle(Trek.ember)
             Text("A request waits on the thread it works for. Answer it there.")
                 .font(.ui(.footnote)).foregroundStyle(Trek.foreground)
             Spacer(minLength: 6)
@@ -254,7 +254,7 @@ struct SubAgentView: View {
                 .accessibilityIdentifier("sub-agent-to-thread")
         }
         .padding(12)
-        .background(Trek.approval.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Trek.ember.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     /// At the foot: a message for it, where it takes one; else why not, plainly.
@@ -278,9 +278,9 @@ struct SubAgentView: View {
                         } label: {
                             Image(systemName: "arrow.up")
                                 .font(.system(size: 15, weight: .bold))
-                                .foregroundStyle(Trek.background)
+                                .foregroundStyle(Trek.onEmber)
                                 .frame(width: 34, height: 34)
-                                .background(Trek.foreground, in: Circle())
+                                .background(Trek.ember, in: Circle())
                         }
                         .buttonStyle(.plain)
                         .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || watch.sending)

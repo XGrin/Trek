@@ -10,7 +10,7 @@ const min = 60_000;
 
 const projects = [
   { id: 'p-api', name: 'trek-api', hue: 212, monogram: 'TA', branch: 'main', is_repo: true },
-  { id: 'p-web', name: 'web', hue: 28, monogram: 'WE', branch: 'main', is_repo: true },
+  { id: 'p-web', name: 'web', hue: 275, monogram: 'WE', branch: 'main', is_repo: true },
   { id: 'p-notes', name: 'notes', hue: 140, monogram: 'NO', branch: null, is_repo: false },
 ];
 const agents = [
@@ -24,7 +24,7 @@ const LOOKS = {
   journal: {
     id: 'journal',
     name: 'Journal',
-    description: 'Warm paper, the conversation set in a serif, terracotta accents.',
+    description: 'Warm paper, the conversation set in a serif, olive-ink accents.',
     mode: 'light',
     ui_font: 'sans',
     conversation_font: 'serif',
@@ -33,8 +33,8 @@ const LOOKS = {
     corners: 1.25,
     density: 'roomy',
     motion: 'calm',
-    dark: { accent: '#E0895AFF', on_accent: '#1C0904FF', window: '#14110EFF', sidebar: '#191612FF', surface: '#221E19FF', raised: '#1D1915FF', text: '#ECE4D8FF', muted: '#9B9082FF', border: '#2E2922FF' },
-    light: { accent: '#B0552CFF', on_accent: '#FFFFFFFF', window: '#FBF8F2FF', sidebar: '#F3EEE5FF', surface: '#F0EAE0FF', raised: '#FFFDF9FF', text: '#231E19FF', muted: '#776C61FF', border: '#E4DACCFF' },
+    dark: { accent: '#B7C77EFF', on_accent: '#141A06FF', window: '#14110EFF', sidebar: '#191612FF', surface: '#221E19FF', raised: '#1D1915FF', text: '#ECE4D8FF', muted: '#9B9082FF', border: '#2E2922FF' },
+    light: { accent: '#56692AFF', on_accent: '#FFFFFFFF', window: '#FBF8F2FF', sidebar: '#F3EEE5FF', surface: '#F0EAE0FF', raised: '#FFFDF9FF', text: '#231E19FF', muted: '#776C61FF', border: '#E4DACCFF' },
   },
   console: {
     id: 'console',

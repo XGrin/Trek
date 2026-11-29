@@ -405,7 +405,9 @@ pub fn model_pill<H: PickerHost>(
                             .child(look::effort_bars(prefs.effort, cx))
                             .child(
                                 div()
-                                    .when(max, |el| el.text_color(palette::send(cx)).font_medium())
+                                    .when(max, |el| {
+                                        el.text_color(palette::accent(cx)).font_medium()
+                                    })
                                     .child(prefs.effort.label()),
                             ),
                     )
@@ -414,7 +416,7 @@ pub fn model_pill<H: PickerHost>(
                     el.child(
                         Icon::new(crate::assets::Lucide::Zap)
                             .size(px(12.))
-                            .text_color(palette::amber(cx)),
+                            .text_color(palette::caution(cx)),
                     )
                 }),
         )
@@ -645,7 +647,7 @@ fn effort_panel<H: PickerHost>(
             .child(
                 div()
                     .flex_1()
-                    .when(e == Effort::Max, |el| el.text_color(palette::send(cx)))
+                    .when(e == Effort::Max, |el| el.text_color(palette::accent(cx)))
                     .child(e.label()),
             )
             .when(e == current, |el| {
@@ -1360,7 +1362,7 @@ pub fn access_pill<H: PickerHost>(
     let theme = cx.theme().clone();
     let open = host.pickers_ref().access_open;
     let tint = if hh == HandHolding::FullAccess {
-        palette::amber(cx)
+        palette::caution(cx)
     } else {
         theme.muted_foreground
     };
@@ -1401,7 +1403,7 @@ fn access_menu<H: PickerHost>(host: &mut H, cx: &mut Context<H>) -> AnyElement {
         .children(HandHolding::ALL.into_iter().map(|level| {
             let locked = level == HandHolding::FullAccess && !unlocked;
             let tint = if level == HandHolding::FullAccess {
-                palette::amber(cx)
+                palette::caution(cx)
             } else {
                 theme.muted_foreground
             };

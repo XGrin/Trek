@@ -1464,8 +1464,9 @@ fn behind_chip(label: &str, showing: bool, workspace: &Entity<Workspace>, cx: &A
                 .flex_none()
                 .size(px(6.))
                 .rounded_full()
+                // Waiting for the user to leave the app it needs: ember.
                 .bg(if label.starts_with("Waiting") {
-                    crate::palette::amber(cx)
+                    crate::palette::needs_you(cx)
                 } else {
                     crate::palette::emerald(cx)
                 }),

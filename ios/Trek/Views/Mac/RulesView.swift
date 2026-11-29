@@ -120,7 +120,7 @@ struct RulesView: View {
     static func tint(_ outcome: RuleOutcome) -> Color {
         switch outcome {
         case .refused: Trek.failed
-        case .asks: Trek.approval
+        case .asks: Trek.caution
         case .runs: Trek.done
         case .unknown: Trek.muted
         }
@@ -157,7 +157,7 @@ struct RuleRow: View {
     private var tint: Color {
         switch rule.action {
         case .deny: Trek.failed
-        case .ask: Trek.approval
+        case .ask: Trek.caution
         case .allow: Trek.done
         }
     }

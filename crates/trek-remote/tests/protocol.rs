@@ -1701,11 +1701,11 @@ fn the_snapshot_carries_the_macs_look() {
     // As docs/MOBILE.md shows it ("The Mac's look").
     let snapshot = server_round_trip(
         r##"{"type":"snapshot","threads":[],"projects":[],"agents":[],
-            "look":{"theme":{"id":"journal","name":"Journal","description":"Warm paper, the conversation set in a serif, terracotta accents.",
+            "look":{"theme":{"id":"journal","name":"Journal","description":"Warm paper, the conversation set in a serif, olive-ink accents.",
                              "mode":"light","ui_font":"sans","conversation_font":"serif","ui_size":15.0,"conversation_size":16.0,
                              "corners":1.25,"density":"roomy","motion":"calm",
-                             "dark":{"accent":"#E0895AFF","window":"#14110EFF","text":"#ECE4D8FF"},
-                             "light":{"accent":"#B0552CFF","on_accent":"#FFFFFFFF","window":"#FBF8F2FF"}},
+                             "dark":{"accent":"#B7C77EFF","window":"#14110EFF","text":"#ECE4D8FF"},
+                             "light":{"accent":"#56692AFF","on_accent":"#FFFFFFFF","window":"#FBF8F2FF"}},
                     "background":"builtin:paintings/matterhorn","placement":"chat","dim":0.5}}"##,
     );
     let ServerMessage::Snapshot(s) = snapshot.msg else {
@@ -1713,7 +1713,7 @@ fn the_snapshot_carries_the_macs_look() {
     };
     let look = s.look.unwrap();
     assert_eq!(look.theme.conversation_font, "serif");
-    assert_eq!(look.theme.light.accent.as_deref(), Some("#B0552CFF"));
+    assert_eq!(look.theme.light.accent.as_deref(), Some("#56692AFF"));
     assert_eq!(look.theme.dark.sidebar, None);
     assert_eq!(
         look.background.as_deref(),

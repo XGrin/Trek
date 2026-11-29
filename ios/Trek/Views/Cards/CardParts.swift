@@ -9,14 +9,15 @@ import UIKit
 // MARK: Colour
 
 /// A verdict colour, as the Mac's cards have it (`pr_card::hues`): a mark for dots and glyphs,
-/// a text shade for words, and the washes behind tiles, badges and links.
+/// a text shade for words, and the washes behind tiles, badges and links. `caution` (conflicts) is
+/// the page's ink, not a hue: its glyph and words say it, and red stays for what failed.
 enum CardHue {
-    case green, amber, red, blue, purple
+    case green, caution, red, blue, purple
 
     private var hexes: (mark: UInt32, text: UInt32, darkMark: UInt32, darkText: UInt32) {
         switch self {
         case .green: (0x2FC261, 0x1E8A4C, 0x34C77B, 0x63D9A0)
-        case .amber: (0xE9A80E, 0xA5650F, 0xF2A62A, 0xFFC560)
+        case .caution: (0x1A1A1C, 0x1A1A1C, 0xE4E4E7, 0xE4E4E7)
         case .red: (0xE5484D, 0xC6283D, 0xFF5A5F, 0xFF8A8D)
         case .blue: (0x4A8CF0, 0x3B5BAB, 0x5AA9FF, 0x8CC2FF)
         case .purple: (0x8B5CF6, 0x6227AD, 0xA27BF7, 0xC4B0FF)

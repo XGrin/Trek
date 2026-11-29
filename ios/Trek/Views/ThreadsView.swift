@@ -381,13 +381,13 @@ struct ThreadsView: View {
             if t.unseen {
                 Button("Read", systemImage: "checkmark") { model.markSeen(t.id) }.tint(Trek.done)
             } else if model.serves(.markUnread, on: t.id) {
-                Button("Unread", systemImage: "circlebadge.fill") { model.markUnread(t.id) }.tint(Trek.working)
+                Button("Unread", systemImage: "circlebadge.fill") { model.markUnread(t.id) }.tint(Trek.sky)
             }
         }
         .swipeActions(edge: .trailing) {
             if model.serves(.snooze, on: t.id) {
                 if t.section == .snoozed {
-                    Button("Wake", systemImage: "sun.max") { model.wake(t.id) }.tint(Trek.approval)
+                    Button("Wake", systemImage: "sun.max") { model.wake(t.id) }.tint(Trek.teal)
                 } else {
                     Button("Snooze", systemImage: "moon.zzz") { snoozeChoice = t }.tint(.indigo)
                 }
@@ -447,7 +447,7 @@ private struct RowGround: View {
     }
 }
 
-/// The Needs you block's amber wash, drawn row by row (a list draws each row's ground on its
+/// The Needs you block's ember wash, drawn row by row (a list draws each row's ground on its
 /// own): rounded at the block's top and foot, inset from the screen's edges so it reads as one
 /// block. 8 %, as the Mac's sidebar has it; the only fill on the page.
 struct NeedsWash: View {
@@ -461,14 +461,14 @@ struct NeedsWash: View {
                                bottomTrailingRadius: part == .bottom ? Trek.corner(Self.radius) : 0,
                                topTrailingRadius: part == .top ? Trek.corner(Self.radius) : 0,
                                style: .continuous)
-            .fill(Trek.approval.opacity(0.08))
+            .fill(Trek.ember.opacity(0.08))
             .padding(.horizontal, 12)
             .padding(.top, part == .top ? 6 : 0)
             .accessibilityHidden(true)
     }
 }
 
-/// The head of the Needs you block: amber words and how many.
+/// The head of the Needs you block: ember words and how many.
 private struct NeedsHeader: View {
     var count: Int
 
@@ -481,10 +481,10 @@ private struct NeedsHeader: View {
                 .contentTransition(.numericText(value: Double(count)))
                 .padding(.horizontal, 7)
                 .padding(.vertical, 1)
-                .background(Trek.approval.opacity(0.16), in: Capsule())
+                .background(Trek.ember.opacity(0.16), in: Capsule())
             Spacer()
         }
-        .foregroundStyle(Trek.approval)
+        .foregroundStyle(Trek.needsYou)
         .padding(.top, 16)
         .padding(.bottom, 2)
         .accessibilityElement(children: .combine)
@@ -630,7 +630,7 @@ private struct FoldChevron: View {
 /// sidebar's one state column). A quiet thread has no words and is one line.
 struct RowState {
     enum Mark: Equatable {
-        /// At work: the ember beacon, breathing.
+        /// At work: the neutral beacon, breathing.
         case beacon
         /// Asked, failed, interrupted, background work, finished and unread.
         case dot
@@ -641,6 +641,8 @@ struct RowState {
 
     var mark: Mark
     var color: Color
+    /// The dot's colour when it isn't the words' (plain ember for what needs you).
+    var dot: Color? = nil
     /// "Approval", "Working", "Running"…; nil for a quiet thread.
     var words: String?
     /// What VoiceOver says for a mark with no words beside it ("Unread", "Pinned").
@@ -655,14 +657,14 @@ struct RowState {
         }
         // Asked (approval, question, plan, paused at a limit), failed, interrupted.
         if let look = StatusLook.of(t) {
-            return RowState(mark: .dot, color: look.color, words: look.label)
+            return RowState(mark: .dot, color: look.color, dot: look.mark, words: look.label)
         }
         // Its turn is over, but it waits on what it started (the Mac's "Waiting").
         if t.waitsInBackground {
             return RowState(mark: .beacon, color: Trek.working, words: "Waiting")
         }
         if t.runsInBackground {
-            return RowState(mark: .dot, color: Trek.sky, words: "Running")
+            return RowState(mark: .dot, color: Trek.working, words: "Running")
         }
         if t.section == .snoozed { return RowState(mark: .snoozed, color: Trek.muted, spoken: "Snoozed") }
         if t.unseen { return RowState(mark: .dot, color: Trek.done, spoken: "Unread") }
@@ -681,7 +683,7 @@ struct StateColumn: View {
         Group {
             switch state.mark {
             case .beacon: BeaconDot(color: state.color, pulses: true, size: 8)
-            case .dot: Circle().fill(state.color).frame(width: 8, height: 8)
+            case .dot: Circle().fill(state.dot ?? state.color).frame(width: 8, height: 8)
             case .pin:
                 Image(systemName: "pin.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(Trek.muted.opacity(0.8))
             case .snoozed:
@@ -1017,7 +1019,7 @@ struct ConnectionBanner: View {
             if state == .connecting {
                 ProgressView().controlSize(.small)
             } else {
-                Image(systemName: "wifi.exclamationmark").foregroundStyle(Trek.approval)
+                Image(systemName: "wifi.exclamationmark").foregroundStyle(Trek.caution)
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(host ?? "Your Mac").font(.ui(.subheadline).weight(.semibold))

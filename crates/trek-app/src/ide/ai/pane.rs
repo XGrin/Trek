@@ -28,18 +28,18 @@ const TAB_MAX: f32 = 168.;
 /// Nor do they get narrower than this: past it the strip scrolls, and ⌄ lists them all.
 const TAB_MIN: f32 = 120.;
 
-/// A chat tab's run-state mark: a spinner while it works, amber when it needs the user, red when
-/// it failed, a quiet dot otherwise.
+/// A chat tab's run-state mark: a spinner in the ink while it works, ember when it needs the
+/// user, red when it failed, a quiet dot otherwise.
 fn state_mark(t: &Thread, cx: &App) -> AnyElement {
     let theme = cx.theme();
     match t.run_state {
         RunState::Working => Spinner::new()
             .xsmall()
-            .color(crate::palette::ember(cx))
+            .color(crate::palette::working(cx))
             .into_any_element(),
         _ => {
             let color = match t.run_state {
-                RunState::NeedsYou => crate::palette::amber(cx),
+                RunState::NeedsYou => crate::palette::needs_you(cx),
                 RunState::Failed => crate::palette::red(cx),
                 _ => theme.muted_foreground.opacity(0.45),
             };
@@ -655,7 +655,7 @@ impl AiPane {
             .justify_center()
             .gap(px(8.))
             .text_center()
-            .child(Icon::new(crate::assets::Lucide::Sparkles).size(px(22.)).text_color(crate::palette::ember(cx)))
+            .child(Icon::new(crate::assets::Lucide::Sparkles).size(px(22.)).text_color(crate::palette::accent(cx)))
             .child(div().text_size(px(text::TITLE)).font_weight(FontWeight::MEDIUM).child(match (&folder, side) {
                 (Some(f), true) => format!("Side chat in {f}"),
                 (None, true) => "Side chat".into(),

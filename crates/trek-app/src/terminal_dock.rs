@@ -325,7 +325,7 @@ impl TerminalDock {
                     .right_0()
                     .top(px(1.))
                     .h(px(2.))
-                    .when(active, |el| el.bg(crate::palette::ember(cx).opacity(0.7)))
+                    .when(active, |el| el.bg(crate::palette::accent(cx).opacity(0.7)))
                     .when(!active, |el| {
                         el.group_hover("terminal-dock-resize", |s| {
                             s.bg(theme.foreground.opacity(0.18))
@@ -361,7 +361,7 @@ impl Render for TerminalDock {
         let height = fit_height(self.height, window.viewport_size().height.as_f32());
         let shell =
             crate::panels::terminal::shell_name(&self.workspace.read(cx).settings.terminal.shell);
-        let ember = crate::palette::ember(cx);
+        let accent = crate::palette::accent(cx);
         let fill = StyleRefinement::default().size_full();
         let (count, active) = self
             .dock(cx)
@@ -416,7 +416,7 @@ impl Render for TerminalDock {
                                 .left(px(8.))
                                 .right(px(8.))
                                 .h(px(1.5))
-                                .bg(ember),
+                                .bg(accent),
                         )
                     }),
             )
@@ -471,7 +471,7 @@ impl Render for TerminalDock {
                                     .left(px(8.))
                                     .right(px(8.))
                                     .h(px(1.5))
-                                    .bg(ember),
+                                    .bg(accent),
                             )
                         })
                         .on_click(cx.listener(move |this, _, window, cx| {

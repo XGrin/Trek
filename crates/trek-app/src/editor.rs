@@ -1439,7 +1439,7 @@ impl EditorView {
             .review
             .as_ref()
             .is_some_and(|r| self.workspace.read(cx).turn_running(&r.thread));
-        let ember = palette::ember_fill(cx);
+        let (ember, hover) = (palette::ember_fill(cx), palette::ember_hover(cx));
         let (added, removed) = hunk.counts();
         let removed_text = hunk.removed_text();
         let button = |id: &'static str| {
@@ -1536,7 +1536,7 @@ impl EditorView {
                     button("editor-hunk-keep")
                         .bg(ember)
                         .text_color(palette::on_ember(cx))
-                        .hover(|s| s.opacity(0.9))
+                        .hover(move |s| s.bg(hover))
                         .child("Keep")
                         .child(kbd(
                             keys::hint(Id::KeepHunk),
@@ -1635,7 +1635,7 @@ impl EditorView {
                         )
                         .child(
                             link("editor-file-keep")
-                                .text_color(palette::ember(cx))
+                                .text_color(theme.foreground)
                                 .child("Keep file")
                                 .on_click(cx.listener(|this, _, _, cx| this.act_on_file(true, cx))),
                         ),
@@ -1689,7 +1689,7 @@ impl EditorView {
                 .gap(px(6.))
                 .rounded(px(fluent::surface(radius::BUTTON)))
                 .border_1()
-                .border_color(palette::ember(cx).opacity(0.55))
+                .border_color(palette::accent(cx).opacity(0.55))
                 .bg(theme.popover)
                 .when(!fluent::WINDOWS, |el| el.shadow_lg())
                 .when(fluent::WINDOWS, |el| {
@@ -1706,7 +1706,7 @@ impl EditorView {
                         .gap(px(6.))
                         .text_size(px(text::LABEL))
                         .text_color(theme.muted_foreground)
-                        .child(div().text_color(palette::ember(cx)).child("✦"))
+                        .child(div().text_color(palette::accent(cx)).child("✦"))
                         .child(
                             div()
                                 .text_color(theme.foreground)
@@ -1894,7 +1894,7 @@ impl Render for EditorView {
                             .child(dir),
                     )
                     .when(dirty, |el| {
-                        el.child(div().text_color(palette::ember(cx)).child("●"))
+                        el.child(div().text_color(palette::accent(cx)).child("●"))
                     })
                     .when_some(self.problem.clone(), |el, p| {
                         el.child(

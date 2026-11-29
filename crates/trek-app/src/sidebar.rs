@@ -819,7 +819,7 @@ impl Sidebar {
                     return (
                         Mark::NeedsYou,
                         Some(row(
-                            words(id, palette::amber(cx), "Interrupted".into()),
+                            words(id, palette::needs_you_text(cx), "Interrupted".into()),
                             Some("Resume"),
                         )),
                     );
@@ -827,7 +827,11 @@ impl Sidebar {
                 (ResumeState::Offered, true) => {
                     return (
                         Mark::NeedsYou,
-                        Some(words(id, palette::needs_you(cx), "Waiting for you".into())),
+                        Some(words(
+                            id,
+                            palette::needs_you_text(cx),
+                            "Waiting for you".into(),
+                        )),
                     );
                 }
                 (ResumeState::Resuming, _) => {
@@ -902,7 +906,7 @@ impl Sidebar {
                 Mark::NeedsYou,
                 Some(words(
                     format!("inbox-needs-{}", t.id),
-                    palette::needs_you(cx),
+                    palette::needs_you_text(cx),
                     "Needs you".into(),
                 )),
             ),
@@ -925,10 +929,10 @@ impl Sidebar {
     fn why_line(t: &Thread, why: &Why, cx: &App) -> (Mark, Option<AnyElement>) {
         let (key, color, mark) = match why {
             Why::Failed(_) | Why::Checks(_) => ("failed", palette::failed(cx), Mark::Failed),
-            Why::SubAgent => ("sub-needs", palette::needs_you(cx), Mark::NeedsYou),
+            Why::SubAgent => ("sub-needs", palette::needs_you_text(cx), Mark::NeedsYou),
             Why::Finished => ("finished", palette::emerald(cx), Mark::Unread),
-            Why::CutShort => ("cut-short", palette::needs_you(cx), Mark::NeedsYou),
-            _ => ("needs", palette::needs_you(cx), Mark::NeedsYou),
+            Why::CutShort => ("cut-short", palette::needs_you_text(cx), Mark::NeedsYou),
+            _ => ("needs", palette::needs_you_text(cx), Mark::NeedsYou),
         };
         (
             mark,
@@ -1037,7 +1041,7 @@ impl Sidebar {
         })
     }
 
-    /// A thread in the Inbox, on two lines: its mark (amber or red for what needs the user,
+    /// A thread in the Inbox, on two lines: its mark (ember or red for what needs the user,
     /// emerald for what finished unread), its title in bold and how long ago, then why it's here
     /// in its alert's words and its project ("Finished · Trek").
     fn inbox_row(
@@ -1216,11 +1220,11 @@ impl Sidebar {
     }
 
     /// A thread in its project (in Study, on its device), on one line. Its state column: the
-    /// ember loader while it's at work (its turn, its sub-agents, a resume), amber or red for a
+    /// loader in the ink while it's at work (its turn, its sub-agents, a resume), ember or red for a
     /// turn a quit cut off, a sky dot while only its background work runs, emerald while unread,
     /// its pin or clock, Study's cap. Its title (full strength while at work, open or unread;
     /// medium while unread), its worktree and its sub-agents' pill. Then the right-hand column:
-    /// how long it's been at work in ember, the way back after a quit, "Paused" at a usage limit,
+    /// how long it's been at work in the ink, the way back after a quit, "Paused" at a usage limit,
     /// a session's kind, or how long ago it last changed.
     fn live_line(&self, t: &Thread, selected: bool, cx: &mut Context<Self>) -> AnyElement {
         use crate::workspace::resume::ResumeState;
@@ -1289,7 +1293,7 @@ impl Sidebar {
         };
         let busy = mark == Mark::Working;
         // The right-hand column.
-        let ember = palette::working(cx);
+        let working = palette::working(cx);
         let link = |label: &'static str| {
             let (ws, tid) = (self.workspace.clone(), t.id.clone());
             div()
@@ -1315,7 +1319,7 @@ impl Sidebar {
             Some(Offer::Resuming) => look::trailing(
                 Some(format!("live-line-working-{}", t.id)),
                 "Resuming…",
-                ember,
+                working,
             ),
             _ if t.run_state == RunState::Working => {
                 // A machine's thread not open here counts from when its row says it started. The
@@ -1333,7 +1337,7 @@ impl Sidebar {
                         Some(d) => time::elapsed(d),
                         None => crate::mascot::word(&t.id, 0).to_string(),
                     },
-                    ember,
+                    working,
                 )
             }
             // Its turn is over but its sub-agents are still out: how long it's waited on them.
@@ -1350,13 +1354,13 @@ impl Sidebar {
                         Some(d) => time::elapsed(d),
                         None => "Waiting".to_string(),
                     },
-                    ember,
+                    working,
                 )
             }
             _ if paused => look::trailing(
                 Some(format!("live-line-paused-{}", t.id)),
                 "Paused",
-                palette::amber(cx),
+                palette::caution(cx),
             ),
             // Learn or Practice, always: it says what kind of session this is.
             _ if kind.is_some() => {
@@ -2061,7 +2065,7 @@ impl Sidebar {
                 );
                 let tint = match peak {
                     Some(p) if p >= 95. => palette::red(cx),
-                    Some(p) if p >= 80. => palette::amber(cx),
+                    Some(p) if p >= 80. => palette::caution(cx),
                     _ => theme.foreground.opacity(0.75),
                 };
                 ui::Pill::new("usage")
@@ -2151,7 +2155,7 @@ impl Sidebar {
         let waiting_on_work = matches!(update, UpdateStatus::RestartPending { .. });
         let updater = notice.map(|(text, action)| {
             let accent = if ready && !put_off {
-                palette::ember(cx)
+                palette::accent(cx)
             } else {
                 theme.foreground
             };
@@ -2183,7 +2187,7 @@ impl Sidebar {
                         } else if whats_new && !ready && !available {
                             Icon::new(crate::assets::Lucide::Sparkles)
                                 .small()
-                                .text_color(palette::ember(cx))
+                                .text_color(palette::accent(cx))
                                 .into_any_element()
                         } else if waiting_on_work {
                             Icon::new(crate::assets::Lucide::Clock)
@@ -2336,7 +2340,7 @@ impl Sidebar {
             let color = if pct >= 90. {
                 palette::red(cx)
             } else if pct >= 70. {
-                palette::amber(cx)
+                palette::caution(cx)
             } else {
                 cx.theme().foreground.opacity(0.85)
             };
@@ -2426,7 +2430,7 @@ impl Sidebar {
                             .when_some(u.plan.clone(), |el, p| el.child(div().text_size(to_rems(text::META)).text_color(theme.muted_foreground).child(p))),
                     )
                     .when(u.no_limits, |el| el.child(muted("No usage limits on this plan.".into())))
-                    .when_some(u.error.clone(), |el, e| el.child(div().text_size(to_rems(text::META)).text_color(palette::amber(cx)).child(e)))
+                    .when_some(u.error.clone(), |el, e| el.child(div().text_size(to_rems(text::META)).text_color(palette::caution(cx)).child(e)))
                     .when_some(u.note.clone(), |el, n| el.child(muted(n)))
                     .children(u.limits.iter().map(|l| {
                         let pace = trek_agents::limits::pace(l, now);
@@ -2587,7 +2591,7 @@ impl Sidebar {
                         el.child(
                             Icon::new(IconName::Check)
                                 .xsmall()
-                                .text_color(palette::ember(cx)),
+                                .text_color(palette::accent(cx)),
                         )
                     })
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -2601,7 +2605,10 @@ impl Sidebar {
             })
             .collect();
         let hint = if self.usage_refused {
-            Some(("Up to 3 at a time — uncheck one first.", palette::amber(cx)))
+            Some((
+                "Up to 3 at a time — uncheck one first.",
+                palette::caution(cx),
+            ))
         } else if full {
             Some(("Up to 3 at a time.", theme.muted_foreground))
         } else {
@@ -2731,7 +2738,7 @@ impl Sidebar {
                             div()
                                 .h_full()
                                 .rounded_full()
-                                .bg(palette::ember(cx))
+                                .bg(palette::accent(cx))
                                 .w(relative(p)),
                         ),
                 )
@@ -2826,11 +2833,8 @@ impl Sidebar {
         let headline = notice.headline()?;
         let waiting_too = notice.waiting_too();
         let theme = cx.theme().clone();
-        let tint = if notice.working.is_empty() {
-            palette::needs_you(cx)
-        } else {
-            palette::amber(cx)
-        };
+        // Every chat it counts was cut off, which needs the user: ember either way.
+        let tint = palette::needs_you(cx);
         let first = notice.working.first().or(notice.waiting.first()).cloned();
         Some(
             h_flex()

@@ -157,21 +157,23 @@ struct Composer: View {
                         .padding(.trailing, -6)
                         .disabled(uploading)
                         .accessibilityLabel("Speak your message")
+                        // Send is the screen's one main button: ember. Stop is ink.
+                        let stops = working && empty
                         Button {
-                            if working && empty { stop() } else { send() }
+                            if stops { stop() } else { send() }
                         } label: {
                             Group {
                                 if uploading {
-                                    ProgressView().tint(Trek.background).controlSize(.small)
+                                    ProgressView().tint(Trek.onEmber).controlSize(.small)
                                 } else {
-                                    Image(systemName: working && empty ? "stop.fill" : "arrow.up")
-                                        .font(.system(size: working && empty ? 13 : 16, weight: .bold))
+                                    Image(systemName: stops ? "stop.fill" : "arrow.up")
+                                        .font(.system(size: stops ? 13 : 16, weight: .bold))
                                         .contentTransition(.symbolEffect(.replace))
                                 }
                             }
-                            .foregroundStyle(Trek.background)
+                            .foregroundStyle(stops ? Trek.background : Trek.onEmber)
                             .frame(width: 34, height: 34)
-                            .background(Circle().fill(!working && empty ? Trek.muted.opacity(0.35) : Trek.foreground))
+                            .background(Circle().fill(!working && empty ? Trek.muted.opacity(0.35) : stops ? Trek.foreground : Trek.ember))
                         }
                         .buttonStyle(.pressRound)
                         .disabled(!working && empty || uploading)

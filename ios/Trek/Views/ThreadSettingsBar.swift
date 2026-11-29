@@ -144,7 +144,7 @@ struct ThreadSettingsBar: View {
         return Button { consulting = true } label: {
             chip(selected: on) {
                 Image(systemName: "person.2.wave.2").font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(on ? Trek.ember : Trek.muted)
+                    .foregroundStyle(on ? Trek.accent : Trek.muted)
             }
         }
         .buttonStyle(.plain)

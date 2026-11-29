@@ -96,7 +96,7 @@ struct LivePageCard: View {
         HStack(alignment: .center, spacing: 12) {
             Image(systemName: "cube.transparent")
                 .font(.system(size: size * 1.05, weight: .medium))
-                .foregroundStyle(Trek.ember)
+                .foregroundStyle(Trek.accent)
                 .frame(width: 34, height: 34)
                 .background(Trek.foreground.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .accessibilityHidden(true)
@@ -384,11 +384,11 @@ struct LivePageTheme: Equatable {
             "--trek-bg:\(c(Trek.background))",
             "--trek-fg:\(c(Trek.foreground))",
             "--trek-muted:\(c(Trek.muted))",
-            "--trek-accent:\(c(Trek.ember))",
+            "--trek-accent:\(c(Trek.accent))",
             "--trek-border:\(c(Trek.border))",
             "--trek-surface:\(c(Trek.surface))",
             "--trek-positive:\(c(Trek.done))",
-            "--trek-warning:\(c(Trek.approval))",
+            "--trek-warning:\(c(Trek.caution))",
             "--trek-negative:\(c(Trek.failed))",
             "--trek-info:\(c(Trek.sky))",
             "--trek-font:\"\(TrekFont.ui)\", -apple-system, system-ui, sans-serif",

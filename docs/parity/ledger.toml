@@ -376,13 +376,13 @@ tests = ["crates/trek-app/tests/keys.rs", "crates/trek-app/tests/tabs.rs", "crat
 [[feature]]
 id = "waiting-on-you-shown"
 area = "Composer"
-what = "A turn waiting on the user says so everywhere: the card under the conversation, the composer's button in its place of Stop, the tab's glyph; one accent besides the states' colours"
+what = "A turn waiting on the user says so everywhere, in ember, Trek's one colour for \"needs you\": the card under the conversation, the composer's button in its place of Stop, the tab's glyph, the sidebar's dot, the menu bar or tray dot; work in progress is neutral and moves"
 macos = "yes"
 windows = "yes"
 linux = "yes"
 live = ["route project:{project}", "send Make a plan for session auth on every route", "wait plan 20000", "wait 800", "count awaiting 1", "count stop 0", "count plan-approve 1", "count tab-glyph-* 1+", "deny", "wait idle 30000", "count awaiting 0"]
-how = { macos = "The one accent is ember: send, Approve and the working beacon.", windows = "The one accent is Fluent blue (`palette::send`), as Windows' own controls; ember stays the working beacon.", linux = "As on a Mac." }
-code = ["crates/trek-palette/src/lib.rs", "crates/trek-app/src/composer.rs", "crates/trek-app/src/tabs.rs", "crates/trek-app/src/thread_view.rs", "crates/trek-app/src/working_bar.rs"]
+how = { macos = "Ember (docs/COLOUR.md) for what needs you and the one main action (Send, Approve and start); the working loader is the ink, stepping round; the menu bar's needs-you glyph is drawn per menu bar with an ember dot.", windows = "As on a Mac: ember, not Fluent blue, so Trek looks like Trek; the tray's needs-you glyph has the ember dot.", linux = "As on a Mac." }
+code = ["crates/trek-palette/src/lib.rs", "crates/trek-app/src/composer.rs", "crates/trek-app/src/tabs.rs", "crates/trek-app/src/thread_view.rs", "crates/trek-app/src/working_bar.rs", "crates/trek-app/src/tray.rs", "crates/trek-app/src/sidebar/look.rs"]
 tests = ["crates/trek-app/tests/flows.rs", "crates/trek-app/tests/readability.rs"]
 
 [[feature]]

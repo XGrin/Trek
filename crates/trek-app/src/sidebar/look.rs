@@ -67,15 +67,17 @@ pub const ROW_RADIUS: f32 = radius::CONTROL;
 pub enum Mark {
     /// Quiet: nothing.
     None,
-    /// Its turn runs, or it waits on its sub-agents: the ember loader, held still.
+    /// Its turn runs, or it waits on its sub-agents: the loader in the ink, a step round each
+    /// second as its clock ticks. Motion says "working"; colour is kept for what needs the user.
     Working,
-    /// It waits on the user (an approval, a question, a plan, a cut-off turn): amber.
+    /// It waits on the user (an approval, a question, a plan, a cut-off turn): ember.
     NeedsYou,
     /// Its turn or its checks failed: red.
     Failed,
     /// It finished and the user hasn't looked: emerald.
     Unread,
-    /// Work still running in the background (a dev server, a watcher, sub-agents): sky, smaller.
+    /// Work still running in the background (a dev server, a watcher, sub-agents): a smaller dot
+    /// in the ink. Work wears no colour.
     Background,
     /// A Study session: the cap, in Study's indigo.
     Study,
@@ -92,16 +94,16 @@ pub fn mark(id: Option<SharedString>, mark: Mark, cx: &App) -> AnyElement {
         Mark::None => None,
         Mark::Working => Some(
             icon(
-                Icon::new(crate::assets::Lucide::LoaderCircle),
+                Icon::new(crate::assets::Lucide::LoaderCircle).rotate(radians(loader_step())),
                 13.,
                 palette::working(cx),
             )
             .into_any_element(),
         ),
-        Mark::NeedsYou => Some(dot(7., theme.warning).into_any_element()),
+        Mark::NeedsYou => Some(dot(7., palette::needs_you(cx)).into_any_element()),
         Mark::Failed => Some(dot(7., theme.red).into_any_element()),
         Mark::Unread => Some(dot(7., theme.success).into_any_element()),
-        Mark::Background => Some(dot(6., palette::sky(cx)).into_any_element()),
+        Mark::Background => Some(dot(6., palette::working(cx).opacity(0.7)).into_any_element()),
         Mark::Study => Some(
             icon(
                 Icon::new(crate::assets::Lucide::GraduationCap),
@@ -145,6 +147,16 @@ pub fn mark(id: Option<SharedString>, mark: Mark, cx: &App) -> AnyElement {
         (None, Some(words)) => spoken(column.id("state-mark"), words).into_any_element(),
         _ => column.into_any_element(),
     }
+}
+
+/// The working loader's turn: an eighth more each second. The sidebar draws again when a working
+/// row's clock ticks, so the loader steps with it at no cost of its own; a smoothly spinning one
+/// would redraw the whole sidebar every frame.
+pub fn loader_step() -> f32 {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    (secs % 8) as f32 * std::f32::consts::FRAC_PI_4
 }
 
 impl Mark {

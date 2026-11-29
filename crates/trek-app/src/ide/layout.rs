@@ -113,7 +113,7 @@ impl IdeWorkbench {
             });
         strip
             .child(
-                mark.when(active, |el| el.bg(crate::palette::ember(cx).opacity(0.7)))
+                mark.when(active, |el| el.bg(crate::palette::accent(cx).opacity(0.7)))
                     .when(!active, |el| {
                         el.group_hover(id, |s| s.bg(theme.foreground.opacity(0.18)))
                     }),

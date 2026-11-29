@@ -1069,7 +1069,7 @@ struct BlockRow: View, nonisolated Equatable {
                 Image(systemName: "clock.fill")
             }
             .font(.ui(.subheadline))
-            .foregroundStyle(Trek.approval)
+            .foregroundStyle(Trek.caution)
         case .handoff(let from, let to):
             HandoffRow(from: from, to: to, fromAgent: block.extras.fromAgent, toAgent: block.extras.toAgent)
         case .threadLink(let link):

@@ -92,7 +92,7 @@ fn test_placeholder(kind: RuleKind) -> &'static str {
 fn action_tint(action: RuleAction, cx: &App) -> Hsla {
     match action {
         RuleAction::Deny => palette::red(cx),
-        RuleAction::Ask => palette::amber(cx),
+        RuleAction::Ask => palette::caution(cx),
         RuleAction::Allow => palette::emerald(cx),
     }
 }
@@ -100,7 +100,7 @@ fn action_tint(action: RuleAction, cx: &App) -> Hsla {
 fn outcome_tint(outcome: Outcome, cx: &App) -> Hsla {
     match outcome {
         Outcome::Refused => palette::red(cx),
-        Outcome::Asks => palette::amber(cx),
+        Outcome::Asks => palette::caution(cx),
         Outcome::Runs => palette::emerald(cx),
     }
 }

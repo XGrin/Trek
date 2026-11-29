@@ -101,7 +101,8 @@ export function toneColor(tone) {
     case 'positive':
       return 'var(--done)';
     case 'warning':
-      return 'var(--approval)';
+      // A warning that can wait: ink, its words say what (red is for what broke).
+      return 'var(--caution)';
     case 'negative':
       return 'var(--failed)';
     case 'info':
@@ -111,7 +112,8 @@ export function toneColor(tone) {
   }
 }
 
-const SERIES = ['var(--sky)', 'var(--accent)', 'var(--done)', 'var(--plan)', 'var(--approval)', 'var(--viz-pink)'];
+// No series takes ember or amber: ember is for what needs you.
+const SERIES = ['var(--sky)', 'var(--viz-pink)', 'var(--done)', 'var(--plan)', 'var(--viz-teal)', 'var(--viz-violet)'];
 
 /** Series `i`'s colour: its tone when it has one, else the next of six hues (by its place in the
  * data, so switching others off never repaints it). */

@@ -41,7 +41,7 @@ extension View {
     }
 }
 
-/// How much of a limit is used, in the Mac's colours: red from 90%, amber from 70%.
+/// How much of a limit is used: red from 90%, full ink from 70%.
 struct UsageBar: View {
     /// 0–100.
     var percent: Double
@@ -64,9 +64,9 @@ struct UsageBar: View {
 
     private var color: Color {
         if left {
-            percent <= 10 ? Trek.failed : percent <= 30 ? Trek.approval : Trek.foreground.opacity(0.85)
+            percent <= 10 ? Trek.failed : percent <= 30 ? Trek.caution : Trek.foreground.opacity(0.85)
         } else {
-            percent >= 90 ? Trek.failed : percent >= 70 ? Trek.approval : Trek.foreground.opacity(0.85)
+            percent >= 90 ? Trek.failed : percent >= 70 ? Trek.caution : Trek.foreground.opacity(0.85)
         }
     }
 }

@@ -1,11 +1,11 @@
-Ask an agent: "Make Trek feel like a campfire: warm ember colours, answers in a serif, soft round corners, a little tent as my prompt, and give the hiker an orange pack."
+Ask an agent: "Make Trek feel like a campfire: warm ember colours, answers in a serif, soft round corners, a little tent as my prompt, and give the hiker a canvas pack."
 
 # Campfire
 
-A whole look, in the dark and in the light. Night is ember on woodsmoke; day is parchment with a
-burnt-orange accent. Answers are set in Spectral, everything else in Inter; corners are round
+A whole look, in the dark and in the light. Night is ember on woodsmoke; day is parchment with
+ember-ink links (the warm accent takes ember's own values, which Trek keeps for "needs you"). Answers are set in Spectral, everything else in Inter; corners are round
 and the window is set roomy; what you write reads as a line after a small tent, which is also
-the composer's prompt; the hiker's pack is ember orange. While you type, TODO glows and FIXME is
+the composer's prompt; the hiker's pack is canvas. While you type, TODO glows and FIXME is
 underlined in red.
 
 What it shows: a `[[theme]]` (the `trek-theme` format: colours for both modes, fonts, corners,

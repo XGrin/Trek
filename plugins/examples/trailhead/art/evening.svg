@@ -14,7 +14,7 @@
     <path d="M0 90 L64 52 L118 76 L182 40 L244 80 L300 56 L364 86 L440 58 L440 120 L0 120 Z" fill="#7A4A6A"/>
     <path d="M0 104 L80 84 L160 102 L236 80 L310 100 L390 86 L440 98 L440 120 L0 120 Z" fill="#593652"/>
     <path d="M0 114 L120 104 L230 116 L340 104 L440 112 L440 120 L0 120 Z" fill="#3E2540"/>
-    <path d="M118 108 l3 -8 l3 8 Z" fill="#F08A3C"/>
-    <circle cx="121" cy="104" r="6" fill="#F08A3C" opacity="0.25"/>
+    <path d="M118 108 l3 -8 l3 8 Z" fill="#FF7A3D"/>
+    <circle cx="121" cy="104" r="6" fill="#FF7A3D" opacity="0.25"/>
   </g>
 </svg>

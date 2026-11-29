@@ -209,7 +209,7 @@ export function Plan({ item, threadId }) {
   const pending = item.state === 'pending';
   const [feedback, setFeedback] = useState('');
   const [busy, setBusy] = useState(false);
-  return html`<div class=${`card ${pending ? 'plan' : ''}`}>
+  return html`<div class=${`card ${pending ? 'ask' : ''}`}>
     <div class="card-head"><${Icon} name="plan" size="s" /><span class="grow">Plan</span>${!pending && html`<${Resolved} state=${item.state} />`}</div>
     <${Markdown} text=${item.markdown} threadId=${threadId} />
     ${pending &&
@@ -269,7 +269,7 @@ function ThreadLink({ item }) {
   </button>`;
 }
 
-const PHASE_TONE = { merged: 'done', published: 'done', passed: 'done', ready: 'done', failed: 'failed', conflicted: 'approval', closed: '', checking: 'working', merging: 'working', releasing: 'working', creating: 'working', open: 'sky' };
+const PHASE_TONE = { merged: 'done', published: 'done', passed: 'done', ready: 'done', failed: 'failed', conflicted: 'caution', closed: '', checking: 'working', merging: 'working', releasing: 'working', creating: 'working', open: 'sky' };
 
 function WorkCard({ card, threadId }) {
   const [busy, setBusy] = useState(false);

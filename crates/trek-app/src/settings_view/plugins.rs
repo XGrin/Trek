@@ -117,7 +117,7 @@ impl SettingsView {
                             div().pt(px(2.)).child(
                                 Icon::new(IconName::TriangleAlert)
                                     .small()
-                                    .text_color(crate::palette::amber(cx)),
+                                    .text_color(crate::palette::caution(cx)),
                             ),
                         )
                         .child(
@@ -411,7 +411,7 @@ impl SettingsView {
             } else if running {
                 (
                     "Its look isn't in use: another look is chosen.".to_string(),
-                    crate::palette::amber(cx),
+                    crate::palette::caution(cx),
                 )
             } else if choice.look.is_some() {
                 (
@@ -465,7 +465,7 @@ impl SettingsView {
                     .pt(px(4.))
                     .gap(px(6.))
                     .text_size(px(text::LABEL))
-                    .text_color(crate::palette::amber(cx))
+                    .text_color(crate::palette::caution(cx))
                     .child(Icon::new(IconName::TriangleAlert).xsmall())
                     .child(format!("Stopped: {why}")),
             );
@@ -754,7 +754,7 @@ impl SettingsView {
                 .child(
                     Icon::new(crate::assets::Lucide::Sparkles)
                         .small()
-                        .text_color(theme.primary),
+                        .text_color(crate::palette::accent(cx)),
                 )
                 .child(
                     div()

@@ -13,6 +13,8 @@
   --viz-gap: var(--bg);
   --viz-pop: var(--raised);
   --viz-pink: #f472b6;
+  --viz-teal: #2dd4bf;
+  --viz-violet: #a78bfa;
   --viz-sheen: rgb(255 255 255 / 0.07);
 }
 
@@ -24,6 +26,8 @@
   --viz-inset: color-mix(in srgb, var(--border) 42%, var(--bg));
   --viz-edge: color-mix(in srgb, var(--fg) 6%, transparent);
   --viz-pink: #db2777;
+  --viz-teal: #0f766e;
+  --viz-violet: #7c3aed;
   --viz-sheen: rgb(255 255 255 / 0.85);
 }
 
@@ -1944,7 +1948,7 @@
   margin: 4px 0 6px;
   padding: 8px 11px;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--approval) 6%, transparent);
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
   border: 1px solid var(--viz-hair);
   font-family: var(--font);
   font-size: 13px;
@@ -1953,12 +1957,12 @@
 }
 
 :root[data-scheme='light'] .viz-refused {
-  background: color-mix(in srgb, var(--approval) 7%, transparent);
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
 }
 
 .viz-refused .viz-ico {
   margin-top: 2px;
-  color: var(--approval);
+  color: var(--caution);
 }
 
 .viz-refused + pre {

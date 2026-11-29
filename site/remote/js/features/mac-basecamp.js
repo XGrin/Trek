@@ -91,7 +91,7 @@ export function BasecampScreen() {
       ${unseen.length > 0 && html`<button class="btn small ghost mac-bar-btn" type="button" onClick=${markAllRead}>Mark all read</button>`}
       <button
         type="button"
-        class=${`icon-btn mac-gauge ${most >= 95 ? 'failed' : most >= 80 ? 'approval' : ''}`}
+        class=${`icon-btn mac-gauge ${most >= 95 ? 'failed' : most >= 80 ? 'caution' : ''}`}
         aria-label=${usage ? `Usage: ${left(most)}% left on the tightest limit` : 'Usage'}
         title="Usage"
         onClick=${() => app.go({ screen: 'usage' })}

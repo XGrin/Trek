@@ -4306,7 +4306,7 @@ Yes, with two of the four clamps. Your desk top is 52 mm thick and the cable tra
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monitor arm: will the clamp fit?</title>
 <style>
-  :root { --bg: var(--trek-bg, #fbfaf8); --fg: var(--trek-fg, #1d1d1f); --muted: var(--trek-muted, #6e6e73); --accent: var(--trek-accent, #e8603c); --border: var(--trek-border, rgba(0,0,0,.12)); }
+  :root { --bg: var(--trek-bg, #fbfaf8); --fg: var(--trek-fg, #1d1d1f); --muted: var(--trek-muted, #6e6e73); --accent: var(--trek-accent, #c23f0f); --border: var(--trek-border, rgba(0,0,0,.12)); }
   @media (prefers-color-scheme: dark) { :root { --bg: var(--trek-bg, #16161a); --fg: var(--trek-fg, #ececf1); --muted: var(--trek-muted, #9a9aa6); --border: var(--trek-border, rgba(255,255,255,.12)); } }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -4396,7 +4396,7 @@ Yes, with two of the four clamps. Your desk top is 52 mm thick and the cable tra
       return [cx + x1 * s * k, cy + y1 * s * k];
     });
     ctx.lineWidth = 1.5;
-    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#e8603c';
+    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#c23f0f';
     ctx.beginPath();
     for (const [a, b] of edges) { ctx.moveTo(...at[a]); ctx.lineTo(...at[b]); }
     ctx.stroke();

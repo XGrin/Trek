@@ -35,7 +35,7 @@ pub fn prompt_mark(mark: String, above: f32, cx: &App) -> AnyElement {
         .absolute()
         .left(px(PAD - 1.))
         .top(px(above + 4.5))
-        .text_color(cx.theme().primary)
+        .text_color(palette::accent(cx))
         .font_weight(FontWeight::SEMIBOLD)
         .child(mark)
         .into_any_element()
@@ -312,12 +312,12 @@ pub fn effort_level(effort: Effort) -> usize {
 }
 
 /// An effort as a five-bar signal: the first [`effort_level`] bars dark, the rest faint; all
-/// five blue at Max.
+/// five in the accent at Max.
 pub fn effort_bars(effort: Effort, cx: &App) -> Div {
     let theme = cx.theme();
     let n = effort_level(effort);
     let on = if effort == Effort::Max {
-        palette::send(cx)
+        palette::accent(cx)
     } else {
         theme.foreground.opacity(0.85)
     };

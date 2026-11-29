@@ -150,7 +150,7 @@ fn theme_css(cx: &App) -> String {
     let mut theme = crate::artifact::theme(cx);
     theme.radius *= corner_scale();
     theme.accent = {
-        let c = Rgba::from(cx.theme().primary);
+        let c = Rgba::from(crate::palette::accent(cx));
         format!(
             "#{:02x}{:02x}{:02x}",
             (c.r * 255.).round() as u8,

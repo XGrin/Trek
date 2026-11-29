@@ -1674,7 +1674,7 @@ impl GitPanel {
                 let color = match f.status.as_str() {
                     "??" | "A" => palette::emerald(cx),
                     "D" => palette::red(cx),
-                    _ => palette::amber(cx),
+                    _ => palette::caution(cx),
                 };
                 let letter = if f.status == "??" {
                     "U".to_string()

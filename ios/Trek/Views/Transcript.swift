@@ -443,7 +443,7 @@ struct WorkingLine: View {
 }
 
 extension View {
-    /// The sunrise-tinted sweep the desktop uses for work under way.
+    /// A sweep of the page's ink across work under way: motion says it's live, not a hue.
     func shimmering() -> some View { modifier(Shimmer()) }
 }
 
@@ -476,7 +476,7 @@ private struct Shimmer: ViewModifier {
                 if motion {
                     TimelineView(.animation) { ctx in
                         GeometryReader { geo in
-                            LinearGradient(colors: [.clear, Color(hex: 0xFFC56B).opacity(0.9), Color(hex: 0xFF8A3D).opacity(0.9), .clear],
+                            LinearGradient(colors: [.clear, Trek.foreground.opacity(0.9), .clear],
                                            startPoint: .leading, endPoint: .trailing)
                                 .frame(width: geo.size.width * 0.6)
                                 .offset(x: (Sweep.progress(at: ctx.date, since: start) * 2 - 1) * geo.size.width * 1.6)

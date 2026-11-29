@@ -138,13 +138,13 @@ struct ReviewRowView: View {
         switch row.status {
         case .needsYou:
             switch row.label {
-            case "Question": ("questionmark.bubble", Trek.approval)
-            case "Plan to review": ("list.bullet.clipboard", Trek.approval)
-            case "Approval", "Sub-agent needs you": ("checkmark.shield", Trek.approval)
-            default: ("exclamationmark.circle", Trek.approval)
+            case "Question": ("questionmark.bubble", Trek.needsYou)
+            case "Plan to review": ("list.bullet.clipboard", Trek.needsYou)
+            case "Approval", "Sub-agent needs you": ("checkmark.shield", Trek.needsYou)
+            default: ("exclamationmark.circle", Trek.needsYou)
             }
         case .failed: ("xmark.circle", Trek.failed)
-        case .paused: ("clock", Trek.approval)
+        case .paused: ("clock", Trek.caution)
         case .done: ("checkmark.circle", Trek.done)
         }
     }
@@ -153,7 +153,7 @@ struct ReviewRowView: View {
         HStack(alignment: .top, spacing: 11) {
             Image(systemName: look.symbol)
                 .font(.system(size: 16, weight: .regular))
-                .foregroundStyle(look.color)
+                .foregroundStyle(row.status == .needsYou ? Trek.ember : look.color)
                 .frame(width: 20)
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 4) {

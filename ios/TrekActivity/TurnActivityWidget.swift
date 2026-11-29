@@ -7,9 +7,16 @@ import WidgetKit
 // palette here is Night's. iOS keeps the app from running for long once it's left, and there's no
 // push to wake it, so a card that has gone stale says so rather than go on looking live.
 
+// Ember says it waits on you (the hand, its words, the keyline, the Allow button); while it
+// works it's neutral, the ticking clock saying it's live.
 private enum Ink {
+    /// Night's ember (#FF7A3D).
     static let ember = Color(red: 1, green: 0.478, blue: 0.239)
-    static let amber = Color(red: 1, green: 0.69, blue: 0.125)
+    /// Text on an ember fill (#1D1A2C).
+    static let onEmber = Color(red: 0.114, green: 0.102, blue: 0.173)
+    /// Working: the secondary ink, never a hue.
+    static let working = Color.white.opacity(0.78)
+    static let keyline = Color.white.opacity(0.5)
     static let done = Color(red: 0.247, green: 0.812, blue: 0.557)
     static let quiet = Color.white.opacity(0.62)
     static let button = Color.white.opacity(0.16)
@@ -59,7 +66,7 @@ struct TurnActivityWidget: Widget {
                 TurnMark(state: state, size: 20)
             }
             .widgetURL(state.link)
-            .keylineTint(state.kind == .asking ? Ink.amber : Ink.ember)
+            .keylineTint(state.kind == .asking ? Ink.ember : Ink.keyline)
         }
     }
 }
@@ -107,7 +114,7 @@ private struct TurnDetail: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(state.line)
                 .font(.subheadline)
-                .foregroundStyle(state.kind == .asking ? Ink.amber : .white.opacity(0.88))
+                .foregroundStyle(state.kind == .asking ? Ink.ember : .white.opacity(0.88))
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let warning = state.warning {
@@ -128,7 +135,7 @@ private struct TurnDetail: View {
                     Button(intent: AnswerAskIntent(thread: state.threadID, request: request, allow: true)) {
                         Text("Allow")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Color(red: 0.086, green: 0.039, blue: 0.016))
+                            .foregroundStyle(Ink.onEmber)
                             .frame(maxWidth: .infinity, minHeight: 34)
                             .background(Ink.ember, in: Capsule())
                     }
@@ -162,7 +169,7 @@ private struct TurnMark: View {
                     .resizable()
                     .scaledToFit()
                     .padding(size * 0.08)
-                    .foregroundStyle(Ink.amber)
+                    .foregroundStyle(Ink.ember)
             case .finished:
                 Image(systemName: "checkmark.circle.fill")
                     .resizable()
@@ -190,11 +197,11 @@ private struct TurnClock: View {
         if state.kind == .finished {
             Text("Done").foregroundStyle(Ink.done)
         } else if state.kind == .asking {
-            // The hand and the amber line say it waits; in the corner, how many more do.
+            // The hand and the ember line say it waits; in the corner, how many more do.
             if tight, state.waitingOnYou > 1 {
                 Text("+\(state.waitingOnYou - 1)")
                     .monospacedDigit()
-                    .foregroundStyle(Ink.amber)
+                    .foregroundStyle(Ink.ember)
                     .accessibilityLabel("\(state.waitingOnYou - 1) more waiting on you")
             }
         } else if stale {
@@ -203,10 +210,10 @@ private struct TurnClock: View {
             Text(timerInterval: since...Date.distantFuture, countsDown: false)
                 .monospacedDigit()
                 .multilineTextAlignment(.trailing)
-                .foregroundStyle(Ink.ember)
+                .foregroundStyle(Ink.working)
                 .frame(maxWidth: 64, alignment: .trailing)
         } else {
-            Text(state.kind == .waiting ? "Waiting" : "Working").foregroundStyle(Ink.ember)
+            Text(state.kind == .waiting ? "Waiting" : "Working").foregroundStyle(Ink.working)
         }
     }
 }
@@ -221,7 +228,7 @@ private struct CompactTrailing: View {
             Text("\(max(state.waitingOnYou, 1))")
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
-                .foregroundStyle(Ink.amber)
+                .foregroundStyle(Ink.ember)
                 .accessibilityLabel("\(max(state.waitingOnYou, 1)) waiting on you")
         } else if state.kind == .finished {
             Image(systemName: "checkmark").foregroundStyle(Ink.done)
@@ -232,10 +239,10 @@ private struct CompactTrailing: View {
                 .font(.caption.weight(.medium))
                 .monospacedDigit()
                 .multilineTextAlignment(.trailing)
-                .foregroundStyle(Ink.ember)
+                .foregroundStyle(Ink.working)
                 .frame(maxWidth: 44)
         } else {
-            Image(systemName: "ellipsis").foregroundStyle(Ink.ember)
+            Image(systemName: "ellipsis").foregroundStyle(Ink.working).accessibilityLabel("Working")
         }
     }
 }

@@ -1512,7 +1512,7 @@ fn card(
                 .unwrap_or_default();
             let tint = match limit.percent {
                 p if p >= 95. => crate::palette::red(cx),
-                p if p >= 80. => crate::palette::amber(cx),
+                p if p >= 80. => crate::palette::caution(cx),
                 _ => theme.muted_foreground,
             };
             this = this.child(

@@ -585,7 +585,7 @@ impl ScmView {
         let color = match file.status {
             'A' | 'U' => palette::emerald(cx),
             'D' | '!' => palette::red(cx),
-            _ => palette::amber(cx),
+            _ => palette::caution(cx),
         };
         let (dir, name) = match file.rel.rsplit_once('/') {
             Some((d, n)) => (d.to_string(), n.to_string()),

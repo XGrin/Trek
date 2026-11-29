@@ -64,7 +64,7 @@ struct CardChip: View {
     static func hue(_ card: RemoteCard) -> CardHue? {
         if card.busy { return nil }
         switch card.phase {
-        case .conflicted: return .amber
+        case .conflicted: return .caution
         case .ready, .passed, .published: return .green
         case .merged: return .purple
         case .failed: return .red

@@ -125,21 +125,28 @@ fn glyph(
             .text_color(color)
             .into_any_element()
     };
-    let amber = palette::needs_you(cx);
+    let ember = palette::needs_you(cx);
     match (kind, state) {
         (Kind::Asking(Some(AskKind::Plan)), _) => {
-            (icon(Lucide::ListChecks, amber), "Plan to review")
+            (icon(Lucide::ListChecks, ember), "Plan to review")
         }
         (Kind::Asking(Some(AskKind::Questions)), _) => (
-            icon(Lucide::MessageCircleQuestionMark, amber),
+            icon(Lucide::MessageCircleQuestionMark, ember),
             "Question for you",
         ),
-        (Kind::Asking(Some(AskKind::Secret)), _) => (icon(Lucide::Key, amber), "Secret asked for"),
-        (Kind::Asking(None), _) => (icon(Lucide::Hand, amber), "Waiting for approval"),
-        (_, RunState::Idle) if sub_asking => (icon(Lucide::Hand, amber), "A sub-agent is asking"),
+        (Kind::Asking(Some(AskKind::Secret)), _) => (icon(Lucide::Key, ember), "Secret asked for"),
+        (Kind::Asking(None), _) => (icon(Lucide::Hand, ember), "Waiting for approval"),
+        (_, RunState::Idle) if sub_asking => (icon(Lucide::Hand, ember), "A sub-agent is asking"),
         // Still: a turning loader would redraw the whole window every frame.
-        (_, RunState::Working) => (icon(Lucide::LoaderCircle, palette::working(cx)), "Working"),
-        (_, RunState::NeedsYou) => (icon(Lucide::Hand, amber), "Needs you"),
+        (_, RunState::Working) => (
+            Icon::new(Lucide::LoaderCircle)
+                .size(px(13.))
+                .rotate(radians(crate::sidebar::look::loader_step()))
+                .text_color(palette::working(cx))
+                .into_any_element(),
+            "Working",
+        ),
+        (_, RunState::NeedsYou) => (icon(Lucide::Hand, ember), "Needs you"),
         (_, RunState::Failed) => (icon(Lucide::CircleX, palette::failed(cx)), "Failed"),
         (_, RunState::Idle) if unread => {
             (icon(Lucide::CircleCheck, palette::emerald(cx)), "Finished")

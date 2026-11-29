@@ -396,8 +396,8 @@ struct DiffText: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
-                                .background(Trek.ember.opacity(0.1))
-                                .overlay(alignment: .leading) { Rectangle().fill(Trek.ember).frame(width: 2) }
+                                .background(Trek.accent.opacity(0.1))
+                                .overlay(alignment: .leading) { Rectangle().fill(Trek.accent).frame(width: 2) }
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Your comment: \(comment.text)")

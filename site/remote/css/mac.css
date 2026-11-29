@@ -1,6 +1,7 @@
 /* The computer's own screens (js/features/mac*.js): Basecamp, Usage, Search, the computer's
    settings and its permission rules. Built on remote.css's tokens, so Night and Paper both follow;
-   status colours mean what they mean everywhere: amber waits on you, red failed, green ran. */
+   status colours mean what they mean everywhere: ember waits on you, ink is a warning that can
+   wait, red failed, green ran. */
 
 /* ---------------------------------------------------------------- Frame */
 
@@ -101,8 +102,8 @@
   color: var(--muted);
 }
 
-.mac-gauge.approval {
-  color: var(--approval);
+.mac-gauge.caution {
+  color: var(--caution);
 }
 
 .mac-gauge.failed {
@@ -110,8 +111,12 @@
 }
 
 /* Status words in the computer's screens. */
-.mac-screen .approval {
-  color: var(--approval);
+.mac-screen .needs {
+  color: var(--needs-you);
+}
+
+.mac-screen .caution {
+  color: var(--caution);
 }
 
 .mac-screen .failed {
@@ -190,7 +195,7 @@
   gap: 6px;
   margin: 0;
   font-size: 13px;
-  color: var(--approval);
+  color: var(--caution);
 }
 
 /* ---------------------------------------------------------------- Basecamp */
@@ -579,8 +584,8 @@
   background: color-mix(in srgb, var(--fg) 85%, transparent);
 }
 
-.mac-limit-bar span.approval {
-  background: var(--approval);
+.mac-limit-bar span.caution {
+  background: var(--caution);
 }
 
 .mac-limit-bar span.failed {

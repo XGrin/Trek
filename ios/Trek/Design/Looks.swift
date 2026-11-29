@@ -168,23 +168,23 @@ nonisolated extension Look {
     /// crates/trek-core/themes/journal.toml.
     static let journal = Look(
         id: "journal", name: "Journal",
-        description: "Warm paper, the conversation set in a serif, terracotta accents.",
+        description: "Warm paper, the conversation set in a serif, olive-ink accents.",
         mode: .light, uiFont: .sans, conversationFont: .serif, uiSize: 15, conversationSize: 16,
         corners: 1.25, density: .roomy, motion: .calm,
-        dark: Palette(["accent": "#E0895A", "on_accent": "#1C0904", "window": "#14110E", "sidebar": "#191612",
+        dark: Palette(["accent": "#B7C77E", "on_accent": "#141A06", "window": "#14110E", "sidebar": "#191612",
                        "surface": "#221E19", "raised": "#1D1915", "text": "#ECE4D8", "muted": "#9B9082", "border": "#2E2922"]),
-        light: Palette(["accent": "#B0552C", "on_accent": "#FFFFFF", "window": "#FBF8F2", "sidebar": "#F3EEE5",
+        light: Palette(["accent": "#56692A", "on_accent": "#FFFFFF", "window": "#FBF8F2", "sidebar": "#F3EEE5",
                         "surface": "#F0EAE0", "raised": "#FFFDF9", "text": "#231E19", "muted": "#776C61", "border": "#E4DACC"]))
 
     /// crates/trek-core/themes/alpenglow.toml.
     static let alpenglow = Look(
         id: "alpenglow", name: "Alpenglow",
-        description: "Sunrise on the Matterhorn behind the chat, dusk-blue chrome, a peach accent.",
+        description: "Sunrise on the Matterhorn behind the chat, dusk-blue chrome, an alpenglow-pink accent.",
         mode: .dark, uiFont: .sans, conversationFont: .sans, uiSize: 14, conversationSize: 14.5,
         corners: 1.5, density: .regular, motion: .calm,
-        dark: Palette(["accent": "#FF9E6B", "on_accent": "#1E0C03", "window": "#0C0F1C", "sidebar": "#0F1324",
+        dark: Palette(["accent": "#F29BC4", "on_accent": "#2A0A1A", "window": "#0C0F1C", "sidebar": "#0F1324",
                        "surface": "#191E34", "raised": "#151A2D", "text": "#ECEAF3", "muted": "#9799B3", "border": "#272D48"]),
-        light: Palette(["accent": "#B24A17", "on_accent": "#FFFFFF", "window": "#FBF6F0", "sidebar": "#F5EEE6",
+        light: Palette(["accent": "#A3306E", "on_accent": "#FFFFFF", "window": "#FBF6F0", "sidebar": "#F5EEE6",
                         "surface": "#EFE6DB", "raised": "#FFFBF6", "text": "#2A2320", "muted": "#7A6D63", "border": "#E3D7C8"]),
         art: "builtin:paintings/matterhorn")
 
@@ -308,8 +308,19 @@ nonisolated struct LookColors {
     var border: Pair
     var foreground: Pair
     var muted: Pair
+    /// Ember: what needs you, and the one main button on a screen. The same in every look: a
+    /// theme's accent tints other things, never these.
     var ember: Pair
+    /// Text on an ember fill.
     var onEmber: Pair
+    /// Ember as words at body size: a shade darker on Paper, where plain ember reads at 3.1:1
+    /// (this is 4.7:1). Dots, marks and icons can take plain ember.
+    var emberInk: Pair
+    /// The look's own accent (Console's green, Journal's olive; the ink in Trek's own, as on
+    /// the Mac): what's picked or switched on, never what needs you or the main button.
+    var accent: Pair
+    /// Text on the accent.
+    var onAccent: Pair
     var link: Pair
 
     /// Trek's own, from the Mac's theme (crates/trek-app/assets/themes/trek.json): (Paper, Night).
@@ -322,13 +333,16 @@ nonisolated struct LookColors {
         border: Pair(light: 0xE7E5E1, dark: 0x232327),
         foreground: Pair(light: 0x1A1A1C, dark: 0xE4E4E7),
         muted: Pair(light: 0x6E6C68, dark: 0x8B8B94),
-        ember: Pair(light: 0xE85D1F, dark: 0xFF7A3D),
-        onEmber: Pair(light: 0xFFFFFF, dark: 0x160A04),
-        // Links in answers: ember, a shade darker on Paper so it reads at body size.
-        link: Pair(light: 0xC2410C, dark: 0xFF7A3D))
+        ember: Pair(light: 0xEE5A24, dark: 0xFF7A3D),
+        onEmber: Pair(light: 0x1F1714, dark: 0x1D1A2C),
+        emberInk: Pair(light: 0xC23F0F, dark: 0xFF7A3D),
+        accent: Pair(light: 0x1A1A1C, dark: 0xE4E4E7),
+        onAccent: Pair(light: 0xFFFFFF, dark: 0x0A0A0B),
+        // Links in answers: ember's ink, a shade darker on Paper so it reads at body size.
+        link: Pair(light: 0xC23F0F, dark: 0xFF7A3D))
 
     init(background: Pair, grouped: Pair, surface: Pair, elevated: Pair, border: Pair, foreground: Pair,
-         muted: Pair, ember: Pair, onEmber: Pair, link: Pair) {
+         muted: Pair, ember: Pair, onEmber: Pair, emberInk: Pair, accent: Pair, onAccent: Pair, link: Pair) {
         self.background = background
         self.grouped = grouped
         self.surface = surface
@@ -338,13 +352,16 @@ nonisolated struct LookColors {
         self.muted = muted
         self.ember = ember
         self.onEmber = onEmber
+        self.emberInk = emberInk
+        self.accent = accent
+        self.onAccent = onAccent
         self.link = link
     }
 
     /// `look`'s colours, as the Mac makes its kit theme from them (`themes.rs`'s `colours`): the
-    /// window is the ground, the sidebar what grouped lists stand on in light, the accent the
-    /// working beacon's and links' colour, with text on it in `on_accent` (else white or near-black,
-    /// whichever reads).
+    /// window is the ground, the sidebar what grouped lists stand on in light, the accent links'
+    /// and picked things' colour, with text on it in `on_accent` (else white or near-black,
+    /// whichever reads). Ember, for what needs you and the main button, is Trek's in every look.
     init(_ look: Look) {
         let t = LookColors.trek
         func pick(_ base: Pair, _ key: KeyPath<Look.Palette, UInt32?>, opaque: Bool = false) -> Pair {
@@ -370,20 +387,23 @@ nonisolated struct LookColors {
         border = pick(t.border, \.border)
         foreground = pick(t.foreground, \.text)
         muted = pick(t.muted, \.muted)
-        ember = pick(t.ember, \.accent, opaque: true)
+        ember = t.ember
+        onEmber = t.onEmber
+        emberInk = t.emberInk
+        accent = pick(t.accent, \.accent, opaque: true)
         link = pick(t.link, \.accent, opaque: true)
-        var on = pick(t.onEmber, \.onAccent, opaque: true)
+        var on = pick(t.onAccent, \.onAccent, opaque: true)
         // An accent with no colour for text on it: white if that reads, else near-black.
         func readable(_ accent: UInt32) -> UInt32 { Scrim.contrast(accent, 0xFFFFFF) >= 3 ? 0xFFFFFF : 0x111111 }
-        if look.light.accent != nil, look.light.onAccent == nil { on.light = readable(ember.light) }
-        if look.dark.accent != nil, look.dark.onAccent == nil { on.dark = readable(ember.dark) }
-        onEmber = on
+        if look.light.accent != nil, look.light.onAccent == nil { on.light = readable(accent.light) }
+        if look.dark.accent != nil, look.dark.onAccent == nil { on.dark = readable(accent.dark) }
+        onAccent = on
     }
 }
 
 /// A look's colours as SwiftUI's, each following light and dark.
 struct Paint {
-    var background, grouped, surface, elevated, border, foreground, muted, ember, onEmber, link: Color
+    var background, grouped, surface, elevated, border, foreground, muted, ember, onEmber, emberInk, accent, onAccent, link: Color
 
     init(_ c: LookColors) {
         background = c.background.color
@@ -395,6 +415,9 @@ struct Paint {
         muted = c.muted.color
         ember = c.ember.color
         onEmber = c.onEmber.color
+        emberInk = c.emberInk.color
+        accent = c.accent.color
+        onAccent = c.onAccent.color
         link = c.link.color
     }
 }

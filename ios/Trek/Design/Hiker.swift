@@ -78,8 +78,10 @@ enum HikerSprite {
         case "K": pair = (0x9A9AA2, 0x55555B)
         case "k": pair = (0x5C5C63, 0x9C9A95)
         case "b": pair = (0x8A5A2E, 0x6B4423)
-        case "E": pair = (0xFF7A3D, 0xE85D1F)
-        case "e": pair = (0xC9551F, 0xB8461A)
+        // The pack: neutral, as on the Mac: the hiker walks the working trail, and work in
+        // progress wears no colour (ember is for what needs you).
+        case "E": pair = (0xD4D4D8, 0x71717A)
+        case "e": pair = (0xA1A1AA, 0x52525B)
         default: return nil
         }
         return Color(hex: dark ? pair.0 : pair.1)

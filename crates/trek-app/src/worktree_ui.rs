@@ -12,7 +12,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, WindowExt as _, 
 use gpui_kit::*;
 use trek_core::worktree::{BRANCH_PREFIX, Removal, Worktree};
 
-/// A thread's worktree branch: small and neutral, amber once its folder is gone.
+/// A thread's worktree branch: small and neutral, in the full ink once its folder is gone.
 pub fn branch_chip(id: impl Into<ElementId>, wt: &Worktree, cx: &App) -> AnyElement {
     branch_chip_up_to(id, wt, 160., cx)
 }
@@ -50,7 +50,7 @@ pub fn branch_chip_up_to(
         .bg(theme.foreground.opacity(0.06))
         .text_size(to_rems(text::META))
         .text_color(if missing {
-            palette::amber(cx)
+            palette::caution(cx)
         } else {
             theme.muted_foreground
         })
@@ -64,7 +64,7 @@ fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
-/// The lines of a confirmation: plain, or a warning (amber).
+/// The lines of a confirmation: plain, or a warning (the full ink).
 fn body(lines: Vec<(String, bool)>, cx: &App) -> AnyElement {
     v_flex()
         .gap_2()
@@ -72,7 +72,7 @@ fn body(lines: Vec<(String, bool)>, cx: &App) -> AnyElement {
         .children(lines.into_iter().map(|(text, warn)| {
             div()
                 .text_color(if warn {
-                    palette::amber(cx)
+                    palette::caution(cx)
                 } else {
                     cx.theme().muted_foreground
                 })

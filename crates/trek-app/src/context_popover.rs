@@ -220,7 +220,7 @@ fn shadow(y: f32, blur: f32, alpha: f32) -> Vec<BoxShadow> {
     }]
 }
 
-/// The ring's arc colour: blue, amber from 75%, red from 90%.
+/// The ring's arc colour: blue, the ink from 75%, red from 90%.
 fn arc_color(frac: f32, cx: &App) -> Hsla {
     level_color(frac, ink(cx).arc, cx)
 }
@@ -509,7 +509,8 @@ impl Kind {
         match self {
             Kind::System => pick(cx, (0x9B6BFF, 0x7F3DEB)),
             Kind::Mcp => pick(cx, (0x3DDC8A, 0x2CE57F)),
-            Kind::Skills => pick(cx, (0xF0793A, 0xDF621C)),
+            // Pink, as the phone has it: no segment takes ember, which means "needs you".
+            Kind::Skills => pick(cx, (0xF472B6, 0xDB2777)),
             Kind::Messages => pick(cx, (0x5B92F2, 0x4681EC)),
             Kind::Free => ink(cx).track,
             Kind::Reserved => ink(cx).reserved,
@@ -1296,12 +1297,12 @@ fn figures() -> FontFeatures {
     FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]))
 }
 
-/// Red at 90%, amber at 75%, `calm` below: the ring's thresholds.
+/// Red at 90%, the ink at 75%, `calm` below: the ring's thresholds.
 fn level_color(frac: f32, calm: Hsla, cx: &App) -> Hsla {
     if frac >= 0.9 {
         palette::red(cx)
     } else if frac >= 0.75 {
-        palette::amber(cx)
+        palette::caution(cx)
     } else {
         calm
     }
@@ -1582,7 +1583,7 @@ impl Limits {
                         .map(|row| limit_row(row, hovered, hover.clone(), me.clone(), window, cx)),
                 )
                 .when_some(self.paused.clone(), |el, paused| {
-                    el.child(small(div()).text_color(palette::amber(cx)).child(paused))
+                    el.child(small(div()).text_color(palette::caution(cx)).child(paused))
                 })
                 .into_any_element(),
         )
@@ -1657,7 +1658,7 @@ fn limit_row(
     let color = if row.percent >= 95. {
         palette::red(cx)
     } else if row.percent >= 85. {
-        palette::amber(cx)
+        palette::caution(cx)
     } else {
         ink.fill
     };

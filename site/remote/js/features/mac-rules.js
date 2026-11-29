@@ -11,7 +11,7 @@ import { Frame, Asking, Confirm, Foot, useOnline, useMounted, recall, remember }
 import { ACCESS, RULE_KINDS, VERDICTS, decidedBy, kindLabel, outcomeLook, phrase, ruleShown, verdictLabel } from './mac-text.js';
 
 const KINDS = Object.entries(RULE_KINDS).map(([kind, k]) => [kind, k.label]);
-const TONE = { deny: 'failed', ask: 'approval', allow: 'done' };
+const TONE = { deny: 'failed', ask: 'caution', allow: 'done' };
 
 export function RulesScreen() {
   const state = app.useApp();

@@ -210,7 +210,7 @@
   // ---- The element picker (⋯ › Block an element…): Trek calls this, the user clicks.
   globalThis.__trekAdblockPick = () => new Promise((resolve) => {
     const box = document.createElement('div');
-    box.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;border:2px solid #e8590c;background:rgba(232,89,12,.15);border-radius:3px;transition:all .05s';
+    box.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;border:2px solid #1a1a1c;background:rgba(26,26,28,.15);border-radius:3px;transition:all .05s';
     const tip = document.createElement('div');
     tip.style.cssText = 'position:fixed;z-index:2147483647;left:50%;top:12px;transform:translateX(-50%);font:13px -apple-system,sans-serif;background:#1d1d1f;color:#fff;padding:6px 12px;border-radius:6px;pointer-events:none';
     tip.textContent = 'Click what to block · Esc to stop';

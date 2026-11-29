@@ -814,7 +814,7 @@ impl BrowserPanel {
     pub(super) fn passkey_bar(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (id, words) = self.passkey_front()?;
         let theme = cx.theme().clone();
-        let ember = crate::palette::ember(cx);
+        let accent = crate::palette::accent(cx);
         let several = words.yes.len() > 1;
         let yes = |ix: usize, label: &str, cx: &mut Context<Self>| {
             let button = Button::new(("browser-passkey-yes", ix))
@@ -867,7 +867,7 @@ impl BrowserPanel {
                 .py(px(7.))
                 .gap(px(4.))
                 .text_size(to_rems(text::META))
-                .bg(ember.opacity(0.08))
+                .bg(accent.opacity(0.08))
                 .border_b_1()
                 .border_color(theme.border)
                 .child(
@@ -875,7 +875,7 @@ impl BrowserPanel {
                         .flex_none()
                         .h(px(24.))
                         .gap(px(8.))
-                        .child(Icon::new(Lucide::Key).xsmall().text_color(ember))
+                        .child(Icon::new(Lucide::Key).xsmall().text_color(accent))
                         .child(
                             div()
                                 .id("browser-passkey-headline")

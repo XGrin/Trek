@@ -59,7 +59,7 @@ final class MockHost: Backend {
     }
 
     let projects: [ProjectSummary] = [
-        MockHost.project("p-trek", "trek", hue: 24, branch: "main"),
+        MockHost.project("p-trek", "trek", hue: 172, branch: "main"),
         MockHost.project("p-api", "trek-api", hue: 212, branch: "main"),
         MockHost.project("p-atlas", "atlas-web", hue: 135, branch: "develop"),
         MockHost.project("p-field", "fieldnotes-ios", hue: 275, branch: "main"),

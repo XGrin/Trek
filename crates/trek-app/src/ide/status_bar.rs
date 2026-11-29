@@ -182,7 +182,7 @@ impl Render for IdeStatus {
                     .child(
                         Icon::new(IconName::TriangleAlert)
                             .size(px(12.))
-                            .when(warnings > 0, |i| i.text_color(crate::palette::amber(cx))),
+                            .when(warnings > 0, |i| i.text_color(crate::palette::caution(cx))),
                     )
                     .child(warnings.to_string())
                     .on_click(self.on_workbench(|wb, window, cx| {

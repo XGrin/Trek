@@ -108,7 +108,7 @@ const TASK_KIND = { shell: 'Command', monitor: 'Watching', other: 'Task' };
 /** A sub-agent's state as its row says it, and the colour it says it in. */
 export const SUB_STATE = {
   running: ['Working', 'working'],
-  needs_you: ['Needs you', 'approval'],
+  needs_you: ['Needs you', 'needs'],
   done: ['Done', 'done'],
   failed: ['Failed', 'failed'],
   stopped: ['Stopped', 'muted'],
@@ -281,7 +281,7 @@ function LimitBar({ row, threadId }) {
     buttons.push(other ? html`<${Btn} label="Switch…" onClick=${() => setPicking(true)} />` : html`<${Btn} label="Switch agent…" short="Switch…" onClick=${() => setPicking(true)} />`);
   }
   return html`<${Bar}
-      tone="approval"
+      tone="caution"
       icon=${pause.wrapped ? 'te-pause' : 'te-clock-alert'}
       title=${pause.wrapped ? 'Wrapped up before the limit' : 'Usage limit reached'}
       detail=${limitLine(pause)}
@@ -335,7 +335,7 @@ function CutShortBar({ row, threadId }) {
     setGone(key);
     if (!(await act(threadId, { kind: 'dismiss_interrupted' }))) setGone(null);
   };
-  const tone = shown.state === 'failed' ? 'failed' : shown.state === 'resuming' ? '' : 'approval';
+  const tone = shown.state === 'failed' ? 'failed' : shown.state === 'resuming' ? '' : 'needs';
   return html`<${Bar}
     tone=${tone}
     icon=${shown.state === 'failed' ? 'alert' : 'zap'}
@@ -604,7 +604,7 @@ function SubAgentsStrip({ row, threadId }) {
         <span class="te-row-title">${plural(agents.length, 'sub-agent')}</span>
         <span class="te-row-sub te-counts">
           ${counts.working > 0 && html`<span class="te-working">${counts.working} working</span>`}
-          ${counts.waiting > 0 && html`<span class="te-approval">${counts.waiting} need${counts.waiting === 1 ? 's' : ''} you</span>`}
+          ${counts.waiting > 0 && html`<span class="te-needs">${counts.waiting} need${counts.waiting === 1 ? 's' : ''} you</span>`}
           ${counts.failed > 0 && html`<span class="te-failed">${counts.failed} failed</span>`}
           ${counts.working + counts.waiting + counts.failed === 0 && html`<span class="te-done">All done</span>`}
         </span>
@@ -931,8 +931,8 @@ function Host({ threadId }) {
     ${sheet && html`<${Layer}>${sheet}<//>`}`;
 }
 
-/** The Mac's segment colours. */
-const PART_COLOUR = { system: '#9A9AA2', mcp: '#A77BF0', skills: '#F0A13C', messages: '#5B92F2' };
+/** The segment colours (no segment takes ember or amber: ember is for what needs you). */
+const PART_COLOUR = { system: '#9A9AA2', mcp: '#A77BF0', skills: '#F472B6', messages: '#5B92F2' };
 
 const BILLING = { plan: 'Covered by a plan', metered: 'Billed per token', local: 'Runs on your computer: not billed' };
 
@@ -963,7 +963,7 @@ function ContextSheet({ threadId, onClose }) {
   const context = row?.context;
   const cost = row?.cost;
   const percent = context?.percent ?? 0;
-  const ring = percent >= 90 ? 'var(--failed)' : percent >= 75 ? 'var(--approval)' : 'color-mix(in srgb, var(--fg) 75%, transparent)';
+  const ring = percent >= 90 ? 'var(--failed)' : percent >= 75 ? 'var(--caution)' : 'color-mix(in srgb, var(--fg) 75%, transparent)';
   const filled = (card?.parts || []).filter((p) => p.kind !== 'free' && p.kind !== 'reserved');
   const free = card ? (card.parts || []).find((p) => p.kind === 'free') : null;
   const held = card ? ((card.parts || []).find((p) => p.kind === 'reserved')?.tokens ?? card.reserved ?? 0) : 0;

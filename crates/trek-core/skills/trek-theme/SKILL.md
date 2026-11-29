@@ -112,7 +112,7 @@ pack = "#FFB000"                       # its pack's colour
 agents = "letter"                      # agents drawn by "logo" (Trek's), "letter" or "none"
 
 [dark]                                 # colours when Trek is dark; [light] when it's light
-accent = "#6BDB9A"                     # buttons, links, selection, the working beacon
+accent = "#6BDB9A"                     # links, selection, what's chosen
 on_accent = "#06140C"                  # text and icons on an accent fill
 window = "#0B0D0C"                     # the window behind everything
 sidebar = "#0E1110"                    # the sidebar, title bar and tab bars
@@ -176,13 +176,16 @@ Trek refuses a file that breaks these, and says why in `problems.txt` and in Set
 
 - Only the keys above. A misspelt key or value is an error, with its line.
 - `text` must be at least 4.5:1 against `window`, `muted` at least 2.5:1, and `on_accent` at
-  least 3:1 against `accent`, and `accent` at least 3:1 against `window` (links and the working
-  beacon are drawn in it).
+  least 3:1 against `accent`, and `accent` at least 3:1 against `window` (links and what's chosen
+  are drawn in it).
 - Numbers in their ranges; `format`, if you write it, is `1`.
 - Art at a path must exist, and built-in art must be one of the pieces above.
 
 And for a theme that looks made, not generated:
 
+- Leave ember alone. Trek's ember means "needs you" (and the one main button, Send) in every
+  theme, so a theme doesn't change it, and an orange or amber accent would be read as it. Pick
+  another hue, or for a warm look take ember's own values (`#C23F0F` light, `#FF7A3D` dark).
 - Keep the surfaces close: `window`, `sidebar`, `raised` and `surface` a few steps apart in
   lightness, of one hue family. The accent is the one loud colour; don't colour the text with it.
 - `muted` sits between `text` and `window`; `border` is just visible against `window`.
@@ -200,7 +203,7 @@ And for a theme that looks made, not generated:
 
 ```toml
 name = "Ninety Terminal"
-description = "Amber phosphor on black glass, every word in monospace."
+description = "Green phosphor on black glass, every word in monospace."
 mode = "dark"
 
 [fonts]
@@ -215,26 +218,26 @@ density = "compact"
 style = "brisk"
 
 [dark]
-accent = "#FFB000"
-on_accent = "#140C00"
-window = "#0A0805"
-sidebar = "#0D0A06"
-surface = "#18130B"
-raised = "#120E08"
-text = "#FFCC66"
-muted = "#A3803F"
-border = "#2A2112"
+accent = "#39D353"
+on_accent = "#04140A"
+window = "#050A06"
+sidebar = "#070D08"
+surface = "#0E1810"
+raised = "#0A120B"
+text = "#8CF5A6"
+muted = "#4E8F5E"
+border = "#16261A"
 
 [light]
-accent = "#8A5A00"
+accent = "#1F7A3A"
 on_accent = "#FFFFFF"
-window = "#FBF6EA"
-sidebar = "#F3ECDB"
-surface = "#ECE3CF"
-raised = "#FFFCF4"
-text = "#2B2011"
-muted = "#75654A"
-border = "#E0D5BD"
+window = "#F2F8F3"
+sidebar = "#E8F1EA"
+surface = "#DFEBE2"
+raised = "#FAFDFB"
+text = "#10241A"
+muted = "#4F6B57"
+border = "#CFE0D3"
 ```
 
 As a plugin: `<data>/plugins/ninety-terminal/look.toml` is the file above, `plugin.toml` names it

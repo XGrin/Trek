@@ -481,7 +481,7 @@ fn chip_element(
 ) -> AnyElement {
     let theme = cx.theme();
     let tone = match mode {
-        Mode::Focus => theme.primary,
+        Mode::Focus => crate::palette::accent(cx),
         Mode::Break => crate::palette::emerald(cx),
     };
     let button = |id: &'static str, icon: Icon, tip: &'static str, verb: &'static str| {
@@ -696,7 +696,7 @@ impl Render for Ring {
         let still = !self.ws.read(cx).motion(cx);
         let dark = cx.theme().mode.is_dark();
         let accent = match f.mode {
-            Mode::Focus => cx.theme().primary,
+            Mode::Focus => crate::palette::accent(cx),
             Mode::Break => crate::palette::emerald(cx),
         };
         let mode = f.mode;

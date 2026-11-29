@@ -20,7 +20,7 @@ pub enum EndState {
     Ready,
     /// A merge, push or pull-request op is in flight: the point breathes.
     Working,
-    /// `Conflicts`: amber point and count. `Other`: a greyer blocked look for the rest.
+    /// `Conflicts`: a point and count in the full ink. `Other`: a greyer blocked look for the rest.
     Conflicts(usize),
     Blocked,
     /// The base has everything already (or the merge just landed): a solid violet point.
@@ -188,8 +188,8 @@ pub fn card(args: GraphArgs, cx: &App) -> AnyElement {
     let end_color = match args.end {
         EndState::Ready => palette::emerald(cx),
         EndState::Working => accent,
-        EndState::Conflicts(_) => palette::amber(cx),
-        EndState::Blocked => palette::amber(cx),
+        EndState::Conflicts(_) => palette::caution(cx),
+        EndState::Blocked => palette::caution(cx),
         EndState::Merged => palette::indigo(cx),
     };
     let progress = if args.animate {
@@ -329,7 +329,7 @@ pub fn card(args: GraphArgs, cx: &App) -> AnyElement {
     let label_color = match end {
         EndState::Ready => palette::emerald(cx),
         EndState::Working => accent,
-        EndState::Conflicts(_) | EndState::Blocked => palette::amber(cx),
+        EndState::Conflicts(_) | EndState::Blocked => palette::caution(cx),
         EndState::Merged => palette::indigo(cx),
     };
 

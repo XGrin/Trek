@@ -1063,7 +1063,7 @@ impl Composer {
                 }),
                 palette::needs_you(cx),
             ),
-            (ResumeState::Offered, false) => ("Interrupted", how, palette::amber(cx)),
+            (ResumeState::Offered, false) => ("Interrupted", how, palette::needs_you(cx)),
         };
         let action = |key: &'static str, label: &'static str, strong: bool| {
             div()
@@ -1784,7 +1784,8 @@ impl Composer {
             }));
         }
         let theme = cx.theme().clone();
-        let amber = palette::amber(cx);
+        // A limit stops the turn until it resets: a caution in the ink, its words saying what to do.
+        let tone = palette::caution(cx);
         // Another account of the agent with room: the quickest way on, and the user's to take. The
         // bar says less of the rest then, so there's still room for when the limit resets.
         let next = self.workspace.read(cx).next_account(id);
@@ -2015,8 +2016,8 @@ impl Composer {
                 .rounded_t(px(corners))
                 .border_1()
                 .border_b_0()
-                .border_color(amber.opacity(0.28))
-                .bg(amber.opacity(0.07))
+                .border_color(tone.opacity(0.28))
+                .bg(tone.opacity(0.07))
                 .text_size(px(text::BODY))
                 .child(
                     h_flex()
@@ -2027,7 +2028,7 @@ impl Composer {
                         .child(
                             Icon::new(crate::assets::Lucide::Gauge)
                                 .small()
-                                .text_color(amber),
+                                .text_color(tone),
                         )
                         .child(
                             div()
@@ -4083,7 +4084,7 @@ impl Composer {
                 Icon::new(icon)
                     .size(px(look::ICON))
                     .text_color(if worktree && blocked.is_some() {
-                        palette::amber(cx)
+                        palette::caution(cx)
                     } else {
                         theme.muted_foreground
                     })
@@ -4241,7 +4242,7 @@ impl Composer {
                         .child(div().text_color(theme.foreground.opacity(0.9)).child(b))
                     })
                     .when(g.branch.is_none(), |el| {
-                        el.text_color(palette::amber(cx)).child("detached HEAD")
+                        el.text_color(palette::caution(cx)).child("detached HEAD")
                     })
                     .tip("The worktree's branch starts from the branch the project folder is on")
                     .into_any_element(),
@@ -4406,7 +4407,7 @@ impl Composer {
             .gap(px(10.))
             .border_b_1()
             .border_color(theme.foreground.opacity(0.07))
-            .child(Icon::new(IconName::TriangleAlert).small().text_color(palette::amber(cx)))
+            .child(Icon::new(IconName::TriangleAlert).small().text_color(palette::caution(cx)))
             .child(
                 v_flex()
                     .flex_1()
@@ -4676,8 +4677,9 @@ impl Render for Composer {
         // Round 30 px buttons: stop / send, the mic, and voice mode's ✕ and ✓.
         let ring = ui::focus_ring(cx);
         let square = |id: &'static str| look::circle(id).reachable_with(ring.clone());
-        let blue = palette::send(cx);
-        let on_blue = palette::on_send(cx);
+        let fill = palette::send(cx);
+        let fill_hover = palette::ember_hover(cx);
+        let on_fill = palette::on_send(cx);
         // What the keys do, on the button: sending, a new line, and steer or queue mid-turn.
         let reply = self
             .workspace
@@ -4691,7 +4693,7 @@ impl Render for Composer {
         let send = if let Some((glyph, label, words)) = awaiting {
             // Not a button: a pill that names what the card above asks, so it doesn't read as a
             // Send that's off. What to answer is on the card; ⌘. still stops the turn.
-            let amber = palette::needs_you(cx);
+            let (ember, words_ink) = (palette::needs_you(cx), palette::needs_you_text(cx));
             h_flex()
                 .id("awaiting")
                 .test_support()
@@ -4704,15 +4706,15 @@ impl Render for Composer {
                 .role(Role::Label)
                 .aria_value(words)
                 .tip(crate::keys::localize(&format!("{words} · ⌘. stops the turn")).into_owned())
-                .bg(amber.opacity(0.14))
+                .bg(ember.opacity(0.14))
                 .text_size(to_rems(text::META))
                 .font_weight(FontWeight::MEDIUM)
-                .text_color(amber)
-                .child(Icon::new(glyph).size(px(look::ICON)).text_color(amber))
+                .text_color(words_ink)
+                .child(Icon::new(glyph).size(px(look::ICON)).text_color(ember))
                 .child(label)
                 .into_any_element()
         } else if running {
-            // Neutral: ember is for "go", amber and red for what needs the user or failed.
+            // Neutral: ember is for what needs the user and the main action, red for what failed.
             square("stop")
                 .test_support()
                 .cursor_pointer()
@@ -4731,14 +4733,24 @@ impl Render for Composer {
             square("send")
                 .test_support()
                 .tip(hint.clone())
-                // Blue at rest too, as the design draws it; it only answers the pointer when
-                // there's something to send.
-                .bg(blue)
-                .when(!empty, |el| el.cursor_pointer().hover(|s| s.opacity(0.9)))
+                // Ember once there's something to send (the screen's one main action); quiet
+                // ink while the box is empty, so ember isn't on every screen.
+                .bg(if empty {
+                    theme.foreground.opacity(0.08)
+                } else {
+                    fill
+                })
+                .when(!empty, |el| {
+                    el.cursor_pointer().hover(move |s| s.bg(fill_hover))
+                })
                 .child(
                     Icon::new(IconName::ArrowUp)
                         .size(px(16.))
-                        .text_color(on_blue),
+                        .text_color(if empty {
+                            theme.muted_foreground
+                        } else {
+                            on_fill
+                        }),
                 )
                 .on_click(cx.listener(|this, _, window, cx| {
                     let input = this.input.clone();
@@ -4838,7 +4850,7 @@ impl Render for Composer {
             let confirm = square("voice-confirm")
                 .rounded_full()
                 .test_support()
-                .bg(blue)
+                .bg(fill)
                 .tip(crate::keys::shared(if finishing {
                     waiting
                 } else {
@@ -4847,19 +4859,19 @@ impl Render for Composer {
                 .child(if finishing {
                     gpui_kit::component::spinner::Spinner::new()
                         .xsmall()
-                        .color(on_blue)
+                        .color(on_fill)
                         .into_any_element()
                 } else {
                     Icon::new(IconName::Check)
                         .size(px(15.))
-                        .text_color(on_blue)
+                        .text_color(on_fill)
                         .into_any_element()
                 })
                 // At full strength from the start: it takes the send button's place, in the send
-                // button's blue, so there's nothing for a fade to bring in.
+                // button's ember, so there's nothing for a fade to bring in.
                 .when(!finishing, |el| {
                     el.cursor_pointer()
-                        .hover(|s| s.opacity(0.9))
+                        .hover(move |s| s.bg(fill_hover))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.voice_step(voice::Event::Confirm, window, cx)
                         }))
@@ -4966,7 +4978,7 @@ impl Render for Composer {
             .rounded(px(look::RADIUS))
             .bg(if glass && !crate::ui::solid_panes(self.workspace.read(cx).glass()) { look::card_fill(cx).opacity(0.82) } else { look::card_fill(cx) })
             .border_1()
-            .border_color(if hh == HandHolding::FullAccess { palette::amber(cx).opacity(0.3) } else if fluent::WINDOWS && prefs.effort == Effort::Max { blue } else { look::ring(cx) })
+            .border_color(if hh == HandHolding::FullAccess { palette::caution(cx).opacity(0.3) } else { look::ring(cx) })
             .shadow(look::card_shadow(cx))
             // Context row (threads): checkout, branch, activity (a study session has no branch to speak of).
             .when(!is_draft && (!session || preparing || updating.is_some()), |el| {
@@ -5123,7 +5135,7 @@ impl Render for Composer {
         });
         let status_chips = self.chip_row(running, window, cx);
         let picker = pickers::picker(self, cx);
-        let drop_tint = palette::ember(cx);
+        let drop_tint = palette::accent(cx);
         let card = div()
             .id("composer-card")
             .test_support()
@@ -5207,7 +5219,7 @@ impl Render for Composer {
                             .child(
                                 Icon::new(IconName::TriangleAlert)
                                     .xsmall()
-                                    .text_color(palette::amber(cx)),
+                                    .text_color(palette::caution(cx)),
                             )
                             .child(
                                 div()
@@ -5783,12 +5795,8 @@ fn dark_chip(
     cx: &App,
 ) -> AnyElement {
     let theme = cx.theme();
-    // The page's ink is the Mac's primary fill; Windows' is the accent, as the send button's.
-    let (fg, bg) = if fluent::WINDOWS {
-        (gpui_kit::white(), palette::send(cx))
-    } else {
-        (theme.background, theme.foreground)
-    };
+    // The page's ink, on every platform.
+    let (fg, bg) = (theme.background, theme.foreground);
     h_flex()
         .id(id)
         .test_support()

@@ -1,4 +1,6 @@
-//! Menu-bar icon: a template glyph that shows idle / working / needs-you, plus a small menu.
+//! Menu-bar icon: a glyph that shows idle / working / needs-you, plus a small menu. Idle and
+//! working are templates (the menu bar tints them; working blinks); needs-you carries an ember dot,
+//! as every other "needs you" in Trek does, so it's drawn for a light or a dark menu bar.
 
 use crate::workspace::{Route, SettingsPage, Workspace, WorkspaceEvent};
 use gpui_kit::*;
@@ -45,18 +47,24 @@ fn tray_size(want: u32) -> u32 {
         .unwrap_or(TRAY_SIZES[TRAY_SIZES.len() - 1])
 }
 
-/// The embedded PNG for glyph `name`. macOS has one template (the menu bar tints it). Windows
-/// doesn't tint, so there is a set per taskbar theme: `light` is a light taskbar, which takes the
-/// dark glyph. Linux's tray doesn't tint either and takes Windows' set (`windows` true).
+/// The embedded PNG for glyph `name`. macOS has one template for idle and working (the menu bar
+/// tints it) and, for needs-you, a glyph per menu bar with its dot in ember ([`templated`]).
+/// Windows doesn't tint, so there is a set per taskbar theme: `light` is a light taskbar, which
+/// takes the dark glyph. Linux's tray doesn't tint either and takes Windows' set (`windows` true).
 fn glyph_asset(name: &str, windows: bool, light: bool, px: u32) -> String {
+    let theme = if light { "light" } else { "dark" };
     if windows {
-        format!(
-            "brand/tray/{name}-{}-{px}.png",
-            if light { "light" } else { "dark" }
-        )
-    } else {
+        format!("brand/tray/{name}-{theme}-{px}.png")
+    } else if templated(name) {
         format!("brand/menubar-{name}.png")
+    } else {
+        format!("brand/menubar-{name}-{theme}.png")
     }
+}
+
+/// Whether macOS tints glyph `name` itself: all but needs-you, whose dot is ember.
+fn templated(name: &str) -> bool {
+    name != Glyph::Attention.name()
 }
 
 /// While agents work the signpost blinks between its filled boards (the idle glyph) and their
@@ -83,6 +91,36 @@ impl Surface {
             px: tray_size(tray_icon_px()),
         }
     }
+
+    /// As [`current`](Self::current), and on macOS the menu bar `icon` sits in as its own
+    /// button sees it: a light-mode menu bar over a dark wallpaper draws its items white.
+    fn of(icon: &TrayIcon) -> Self {
+        Self {
+            light: menu_bar_is_light(icon).unwrap_or_else(taskbar_is_light),
+            ..Self::current()
+        }
+    }
+}
+
+/// Whether the menu bar under `icon` is light, as its status item's button has it; `None` before
+/// the item is up.
+#[cfg(target_os = "macos")]
+fn menu_bar_is_light(icon: &TrayIcon) -> Option<bool> {
+    use objc2_app_kit::NSAppearanceCustomization as _;
+    let mtm = objc2_foundation::MainThreadMarker::new()?;
+    let button = icon.ns_status_item()?.button(mtm)?;
+    Some(
+        !button
+            .effectiveAppearance()
+            .name()
+            .to_string()
+            .contains("Dark"),
+    )
+}
+
+#[cfg(not(target_os = "macos"))]
+fn menu_bar_is_light(_icon: &TrayIcon) -> Option<bool> {
+    None
 }
 
 /// Windows's taskbar (and tray) light theme: `SystemUsesLightTheme`, separate from the apps' own
@@ -112,7 +150,21 @@ fn taskbar_is_light() -> bool {
     status == 0 && value != 0
 }
 
-#[cfg(not(windows))]
+/// The menu bar's light or dark when its item can't be asked: the app's effective appearance.
+#[cfg(target_os = "macos")]
+fn taskbar_is_light() -> bool {
+    use objc2_app_kit::NSApplication;
+    let Some(mtm) = objc2_foundation::MainThreadMarker::new() else {
+        return false;
+    };
+    let name = NSApplication::sharedApplication(mtm)
+        .effectiveAppearance()
+        .name()
+        .to_string();
+    !name.contains("Dark")
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn taskbar_is_light() -> bool {
     false
 }
@@ -230,12 +282,16 @@ fn with_glyph(builder: TrayIconBuilder, icon: Icon) -> TrayIconBuilder {
 }
 
 #[cfg(target_os = "macos")]
-fn set_glyph(tray: &TrayIcon, icon: Option<Icon>) -> tray_icon::Result<()> {
-    tray.set_icon_templated(icon)
+fn set_glyph(tray: &TrayIcon, name: &str, icon: Option<Icon>) -> tray_icon::Result<()> {
+    if templated(name) {
+        tray.set_icon_templated(icon)
+    } else {
+        tray.set_icon(icon)
+    }
 }
 
 #[cfg(not(target_os = "macos"))]
-fn set_glyph(tray: &TrayIcon, icon: Option<Icon>) -> tray_icon::Result<()> {
+fn set_glyph(tray: &TrayIcon, _name: &str, icon: Option<Icon>) -> tray_icon::Result<()> {
     tray.set_icon(icon)
 }
 
@@ -370,15 +426,17 @@ impl Tray {
         let background_use = workspace.read(cx).background_use.clone();
         let behind_changed =
             cx.observe(&background_use, |this, b, cx| this.sync_behind(b.read(cx)));
-        let surface = Surface::current();
-        let follow = cfg!(windows).then(|| {
+        let surface = Surface::of(&icon);
+        // Windows: the taskbar's theme and scale; macOS: the menu bar's light or dark, for the
+        // needs-you glyph's ember dot.
+        let follow = (cfg!(windows) || cfg!(target_os = "macos")).then(|| {
             cx.spawn(async move |this, cx| {
                 loop {
                     cx.background_executor()
                         .timer(std::time::Duration::from_secs(2))
                         .await;
-                    let now = Surface::current();
                     let ok = this.update(cx, |this, _| {
+                        let now = Surface::of(&this.icon);
                         if this.surface != now {
                             this.surface = now;
                             this.show(this.shown);
@@ -463,7 +521,7 @@ impl Tray {
     /// Draw glyph `name` for the taskbar as it is.
     fn show(&mut self, name: &'static str) {
         self.shown = name;
-        let _ = set_glyph(&self.icon, load_icon(name, self.surface));
+        let _ = set_glyph(&self.icon, name, load_icon(name, self.surface));
     }
 
     fn sync(&mut self, (needs, working, reduce): (usize, usize, bool), cx: &mut Context<Self>) {
@@ -643,27 +701,41 @@ mod tests {
     #[test]
     fn every_glyph_exists_for_each_platform_theme_and_size() {
         for glyph in [Glyph::Idle, Glyph::Working, Glyph::Attention] {
-            // macOS: the template, whatever the taskbar.
-            let (info, _) = decode(&glyph_asset(glyph.name(), false, false, 16));
-            assert_eq!((info.width, info.height), (44, 44));
+            // macOS: 44 px, a template whatever the menu bar, but needs-you per menu bar.
+            for light in [false, true] {
+                let (info, _) = decode(&glyph_asset(glyph.name(), false, light, 16));
+                assert_eq!((info.width, info.height), (44, 44));
+            }
             assert_eq!(
-                glyph_asset(glyph.name(), false, true, 32),
-                glyph_asset(glyph.name(), false, false, 16)
+                glyph_asset(glyph.name(), false, true, 32)
+                    == glyph_asset(glyph.name(), false, false, 16),
+                glyph != Glyph::Attention
             );
             for light in [false, true] {
                 for px in TRAY_SIZES {
                     let (info, pixels) = decode(&glyph_asset(glyph.name(), true, light, px));
                     assert_eq!((info.width, info.height), (px, px));
-                    // A light taskbar takes the dark glyph, a dark one the white: every drawn pixel.
+                    // A light taskbar takes the dark glyph, a dark one the white: every drawn pixel
+                    // but needs-you's dot, which is ember.
                     let drawn: Vec<&[u8]> = pixels.chunks_exact(4).filter(|p| p[3] > 0).collect();
                     assert!(!drawn.is_empty());
+                    let ink = |p: &&[u8]| {
+                        p[..3]
+                            .iter()
+                            .all(|&c| if light { c == 0 } else { c == 255 })
+                    };
+                    let ember = |p: &&[u8]| p[0] > 200 && p[1] < 140 && p[2] < 90;
                     assert!(
-                        drawn.iter().all(|p| p[..3].iter().all(|&c| if light {
-                            c == 0
-                        } else {
-                            c == 255
-                        })),
+                        drawn.iter().all(|p| ink(p)
+                            || p[3] < 255
+                            || (glyph == Glyph::Attention && ember(p))),
                         "{} {light} {px}",
+                        glyph.name()
+                    );
+                    assert_eq!(
+                        drawn.iter().any(|p| p[3] == 255 && ember(p)),
+                        glyph == Glyph::Attention,
+                        "{} {light} {px}: its ember dot",
                         glyph.name()
                     );
                 }

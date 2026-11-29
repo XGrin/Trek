@@ -13,8 +13,12 @@
   background: var(--surface);
 }
 
-.te-bar.approval {
-  border-color: color-mix(in srgb, var(--approval) 40%, var(--border));
+.te-bar.needs {
+  border-color: color-mix(in srgb, var(--ember) 40%, var(--border));
+}
+
+.te-bar.caution {
+  border-color: color-mix(in srgb, var(--caution) 25%, var(--border));
 }
 
 .te-bar.failed {
@@ -33,8 +37,12 @@
   color: var(--muted);
 }
 
-.te-glyph.approval {
-  color: var(--approval);
+.te-glyph.needs {
+  color: var(--needs-you);
+}
+
+.te-glyph.caution {
+  color: var(--caution);
 }
 
 .te-glyph.failed {
@@ -314,11 +322,11 @@ button.te-row-main[disabled] {
 }
 
 .te-working {
-  color: var(--accent);
+  color: var(--working);
 }
 
-.te-approval {
-  color: var(--approval);
+.te-needs {
+  color: var(--needs-you);
 }
 
 .te-failed {
@@ -352,7 +360,7 @@ button.te-row-main[disabled] {
 }
 
 .te-line .icon {
-  color: var(--approval);
+  color: var(--caution);
 }
 
 .te-line.side .icon {
@@ -559,13 +567,13 @@ button.te-row-main[disabled] {
   margin-top: 12px;
   padding: 10px 12px;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--approval) 11%, transparent);
+  background: color-mix(in srgb, var(--ember) 11%, transparent);
   font-size: 13px;
   color: var(--fg-strong);
 }
 
 .te-asking .icon {
-  color: var(--approval);
+  color: var(--needs-you);
 }
 
 .te-asking .grow {

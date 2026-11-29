@@ -97,9 +97,9 @@ const PICK_JS: &str = r#"(() => {
   if (window.__trekPick) return;
   const post = (o) => { try { window.ipc.postMessage(JSON.stringify(o)); } catch (_) {} };
   const box = document.createElement('div');
-  box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #FF6A3D;background:rgba(255,106,61,.12);border-radius:3px;transition:all 60ms ease-out;display:none';
+  box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #1A1A1C;outline:2px solid rgba(255,255,255,.85);background:rgba(26,26,28,.12);border-radius:3px;transition:all 60ms ease-out;display:none';
   const tag = document.createElement('div');
-  tag.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;background:#FF6A3D;color:#fff;font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace;padding:2px 6px;border-radius:4px;white-space:nowrap;display:none';
+  tag.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;background:#1A1A1C;color:#fff;font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace;padding:2px 6px;border-radius:4px;white-space:nowrap;display:none';
   document.documentElement.append(box, tag);
   const cursor = document.documentElement.style.cursor;
   document.documentElement.style.cursor = 'crosshair';
@@ -1670,7 +1670,7 @@ fn css_color(c: Hsla) -> String {
 fn page_vars(cx: &App) -> String {
     let theme = cx.theme();
     let dark = theme.mode.is_dark();
-    let accent = crate::palette::ember(cx);
+    let accent = crate::palette::accent(cx);
     let ok = crate::palette::emerald(cx);
     let fg = theme.foreground;
     [
@@ -4879,7 +4879,7 @@ impl BrowserPanel {
         } else if page.is_start() {
             Icon::new(Lucide::Sparkle)
                 .xsmall()
-                .text_color(crate::palette::ember(cx))
+                .text_color(crate::palette::accent(cx))
                 .into_any_element()
         } else if let Some(image) = page.favicon.clone() {
             img(image)
@@ -4991,7 +4991,8 @@ impl BrowserPanel {
                         .flex_none()
                         .size(px(6.))
                         .rounded_full()
-                        .bg(crate::palette::ember(cx)),
+                        // A site in a tab behind asks something: it needs the user.
+                        .bg(crate::palette::needs_you(cx)),
                 )
             })
             .child(
@@ -5070,7 +5071,7 @@ impl BrowserPanel {
         if self.editing {
             return pill
                 .bg(theme.foreground.opacity(0.08))
-                .border_color(crate::palette::ember(cx).opacity(0.55))
+                .border_color(crate::palette::accent(cx).opacity(0.55))
                 .child(Icon::new(Lucide::Search).xsmall().text_color(muted))
                 .child(
                     div()
@@ -6238,7 +6239,8 @@ impl Render for BrowserPanel {
         let can_back = tab.is_some_and(|t| t.page.can_back);
         let can_forward = tab.is_some_and(|t| t.page.can_forward);
         let is_page = tab.is_some_and(|t| !t.page.url.starts_with("trek://"));
-        let ember = crate::palette::ember(cx);
+        // Loading is work in progress: the ink, moving.
+        let accent = crate::palette::accent(cx);
         let page = match &self.extensions {
             Some((extensions, _)) => Some(extensions.clone().into_any_element()),
             None => tab.map(|t| match t.sheet {
@@ -6389,8 +6391,8 @@ impl Render for BrowserPanel {
             .children(extension_buttons)
             .child(more)
             .when(loading, |el| match progress {
-                Some(p) => el.child(progress_line(p, ember)),
-                None => el.child(loading_line(still, ember)),
+                Some(p) => el.child(progress_line(p, accent)),
+                None => el.child(loading_line(still, accent)),
             });
 
         let picking_hint = self.picking.then(|| {
@@ -6399,10 +6401,10 @@ impl Render for BrowserPanel {
                 .px(px(12.))
                 .gap(px(8.))
                 .text_size(to_rems(text::META))
-                .bg(ember.opacity(0.1))
+                .bg(accent.opacity(0.1))
                 .border_b_1()
                 .border_color(theme.border)
-                .child(Icon::new(Lucide::Crosshair).xsmall().text_color(ember))
+                .child(Icon::new(Lucide::Crosshair).xsmall().text_color(accent))
                 .child(
                     div()
                         .flex_1()

@@ -49,7 +49,7 @@ struct CommandPicker: View {
         HStack(spacing: 10) {
             Image(systemName: symbol(c))
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(c.trek == true ? Trek.ember : Trek.muted)
+                .foregroundStyle(c.trek == true ? Trek.accent : Trek.muted)
                 .frame(width: 26, height: 26)
                 .background(Trek.foreground.opacity(0.06), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {

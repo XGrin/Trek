@@ -1215,7 +1215,7 @@ impl SettingsView {
                             .rounded_full()
                             .border_1()
                             .border_color(if selected {
-                                palette::ember(cx)
+                                palette::accent(cx)
                             } else {
                                 theme.foreground.opacity(0.25)
                             })
@@ -1223,7 +1223,7 @@ impl SettingsView {
                             .items_center()
                             .justify_center()
                             .when(selected, |el| {
-                                el.child(div().size(px(8.)).rounded_full().bg(palette::ember(cx)))
+                                el.child(div().size(px(8.)).rounded_full().bg(palette::accent(cx)))
                             }),
                     )
                     .child(
@@ -1523,7 +1523,7 @@ impl SettingsView {
                                     div()
                                         .h_full()
                                         .rounded_full()
-                                        .bg(palette::ember(cx))
+                                        .bg(palette::accent(cx))
                                         .w(relative(p)),
                                 ),
                         )
@@ -3160,7 +3160,7 @@ impl SettingsView {
             .child(
                 div()
                     .font_normal()
-                    .text_color(if due { palette::amber(cx) } else { muted })
+                    .text_color(if due { palette::caution(cx) } else { muted })
                     .child(format!("· {age}")),
             );
         let skill_dir = std::path::PathBuf::from(&v.skill);
@@ -3485,7 +3485,7 @@ pub(crate) fn theme_tiles(
             let night = crate::themes::mode_tile(true, cx)
                 .unwrap_or((0x0A0A0B, 0x111113, 0x2A2A2F, 0xFF7A3D));
             let paper = crate::themes::mode_tile(false, cx)
-                .unwrap_or((0xFBFAF8, 0xF2F0EC, 0xD9D5CE, 0xE85D1F));
+                .unwrap_or((0xFBFAF8, 0xF2F0EC, 0xD9D5CE, 0xEE5A24));
             let preview = match choice {
                 ThemeChoice::Night => mock(night.0, night.1, night.2, night.3),
                 ThemeChoice::Paper => mock(paper.0, paper.1, paper.2, paper.3),

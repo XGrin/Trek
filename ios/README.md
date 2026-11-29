@@ -154,7 +154,7 @@ paths:
   reconnects until you pair again.
 - **Unencrypted Mac:** `TREK_REMOTE_PLAIN=1 cargo run -p trek-remote --example demo_host` prints a
   URL without `fp`; the app shows the "Unencrypted connection" warning and pairs over `ws://` only
-  if you choose to. Settings then says **Unencrypted** in amber instead of **Encrypted · pinned**.
+  if you choose to. Settings then says **Unencrypted** with an open lock instead of **Encrypted · pinned**.
 - **Allow for session:** needs Face ID or the passcode. In the simulator, enrol Face ID with
   Features › Face ID › Enrolled (or `xcrun simctl spawn booted notifyutil -s
   com.apple.BiometricKit.enrollmentChanged 1 && xcrun simctl spawn booted notifyutil -p

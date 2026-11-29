@@ -767,7 +767,7 @@ impl Basecamp {
                     .flex_1()
                     .min_w_0()
                     .text_size(px(text::BODY))
-                    .text_color(palette::amber(cx))
+                    .text_color(palette::caution(cx))
                     .child(format!("Couldn't read your history: {short}")),
             )
             .child(
@@ -927,7 +927,7 @@ fn needs_row(
                 (
                     "needs",
                     w.icon(),
-                    palette::amber(cx),
+                    palette::needs_you(cx),
                     Some(w.label().into()),
                 )
             }
@@ -946,7 +946,7 @@ fn needs_row(
                 (
                     "paused",
                     Icon::new(crate::assets::Lucide::Clock),
-                    palette::amber(cx),
+                    palette::caution(cx),
                     Some(until.into()),
                 )
             }
