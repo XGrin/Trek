@@ -23,7 +23,7 @@
 .contents a { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px; }
 .contents a:hover { text-decoration-color: currentColor; }
 
-.doc { font-size: 17px; line-height: 1.65; max-width: 68ch; }
+.doc { font-size: 17px; line-height: 1.65; max-width: 62ch; }
 .doc h2 { margin: 56px 0 14px; font-size: clamp(1.5rem, 2.4vw, 1.85rem); line-height: 1.15; scroll-margin-top: 96px; }
 .doc h2:first-child { margin-top: 0; }
 .doc p, .doc ul, .doc .table-scroll { margin: 0 0 16px; }
