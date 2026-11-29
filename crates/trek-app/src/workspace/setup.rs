@@ -179,7 +179,7 @@ impl Workspace {
                 }
                 match look_again(&this, &agent, cx).await {
                     Some(Availability::Ready) => {
-                        let _ = this.update(cx, |ws, cx| ws.connected(cx));
+                        let _ = this.update(cx, |ws, cx| ws.connected(false, cx));
                         return;
                     }
                     Some(Availability::NeedsLogin) => {}
@@ -214,7 +214,7 @@ impl Workspace {
             let signed = run_for_panel(&this, command, cx).await;
             match look_again(&this, &agent, cx).await {
                 Some(Availability::Ready) => {
-                    let _ = this.update(cx, |ws, cx| ws.connected(cx));
+                    let _ = this.update(cx, |ws, cx| ws.connected(false, cx));
                 }
                 _ => {
                     let why = match signed {
@@ -265,27 +265,39 @@ impl Workspace {
         cx.notify();
     }
 
-    /// The agent the panel set up is ready: it's what new threads start with.
-    fn connected(&mut self, cx: &mut Context<Self>) {
+    /// The agent the panel set up is ready: it's what new threads start with. `rehearsed`: the
+    /// isolated app's stand-in, which set nothing up, so the draft keeps the agent it has (or the
+    /// best one that's ready) and the default is left as it was.
+    fn connected(&mut self, rehearsed: bool, cx: &mut Context<Self>) {
         let Some(c) = self.connect.take() else { return };
         self.connect_task = None;
         #[cfg(feature = "shots")]
         {
             self.no_agent_demo = false;
         }
-        let ready = self.ready_agents();
-        let agent = if ready.contains(&c.agent) {
-            c.agent.clone()
+        // What's found ready, not `ready_agents`, which names Claude Code when nothing is.
+        let ready = self.ready_agents_found();
+        let wanted = if rehearsed {
+            &self.draft_prefs.agent
+        } else {
+            &c.agent
+        };
+        let agent = if ready.contains(wanted) {
+            wanted.clone()
         } else {
             match crate::setup::best_agent(&ready) {
                 Some(a) => a,
                 None => return,
             }
         };
-        self.draft_prefs.agent = agent.clone();
-        self.draft_prefs.model = None;
-        self.settings.general.default_agent = agent.key();
-        self.save_settings(cx);
+        if self.draft_prefs.agent != agent {
+            self.draft_prefs.agent = agent.clone();
+            self.draft_prefs.model = None;
+        }
+        if !rehearsed && self.settings.general.default_agent != agent.key() {
+            self.settings.general.default_agent = agent.key();
+            self.save_settings(cx);
+        }
         cx.emit(WorkspaceEvent::Toast {
             message: format!("{} is ready. Ask it anything.", agent.display_name()),
             undo: None,
@@ -328,7 +340,7 @@ impl Workspace {
                     .timer(Duration::from_millis(900))
                     .await;
             }
-            let _ = this.update(cx, |ws, cx| ws.connected(cx));
+            let _ = this.update(cx, |ws, cx| ws.connected(true, cx));
         })
     }
 }

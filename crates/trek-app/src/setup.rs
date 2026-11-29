@@ -378,7 +378,7 @@ fn mark(icon: Icon, cx: &App) -> AnyElement {
     div()
         .flex_none()
         .size(px(28.))
-        .rounded(px(7.))
+        .rounded(px(crate::fluent::control(crate::scale::radius::CONTROL)))
         .flex()
         .items_center()
         .justify_center()
