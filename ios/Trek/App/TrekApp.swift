@@ -78,19 +78,8 @@ struct TrekApp: App {
                     #endif
                 }
                 .onOpenURL { url in
-                    // A notification from a Mac: open its thread, on the machine it names
-                    // (`host`); an old link without one opens on the picked machine.
-                    if url.scheme == "trek", url.host == "open",
-                       let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
-                       let thread = items.first(where: { $0.name == "thread" })?.value {
-                        if let host = items.first(where: { $0.name == "host" })?.value,
-                           let link = model.link(id: host) {
-                            model.openRequest = link.qualified(thread)
-                        } else {
-                            model.openRequest = model.qualified(thread)
-                        }
-                        return
-                    }
+                    // A notification from a Mac: open its thread, on the machine it names.
+                    if model.openNotification(url) { return }
                     // A thread's link from an answer (`trek://thread/<id>`).
                     if model.open(link: url) { return }
                     // Never pairs by itself: the link waits in a confirmation sheet.
@@ -149,6 +138,16 @@ enum Launch {
         UserDefaults.standard.string(forKey: "TrekDemoNoAnswer")
         #else
         nil
+        #endif
+    }
+    /// Seconds the demo's machine takes to answer again after the app comes back from the
+    /// background (debug builds): its connection goes when the app leaves the front, as iOS closes
+    /// it, as when a notification is tapped a while later.
+    static var demoReconnect: Double {
+        #if DEBUG
+        UserDefaults.standard.double(forKey: "TrekDemoReconnect")
+        #else
+        0
         #endif
     }
     /// How the demo's machine can't be used, with its banner (debug builds).

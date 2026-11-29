@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 /// A pretend Mac for demo mode: realistic threads across projects and agents, transcripts with
 /// every item kind, a thread that keeps working, and answers to everything the phone sends. It
@@ -152,6 +153,7 @@ final class MockHost: Backend {
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in self?.onState?(.connected) }
+        watchBackground()
         timer = Timer.scheduledTimer(withTimeInterval: 3.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.advanceWorkingThread() }
         }
@@ -182,10 +184,37 @@ final class MockHost: Backend {
         chatter = nil
     }
 
-    func wake() {}
+    /// `-TrekDemoReconnect n`: the connection went with the app to the background and isn't back
+    /// yet: nothing sent goes.
+    private var away = false
+    private var awayWatch: NSObjectProtocol?
+
+    /// `-TrekDemoReconnect n`: the connection goes as the app leaves the front.
+    private func watchBackground() {
+        guard Launch.demoReconnect > 0, awayWatch == nil else { return }
+        awayWatch = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification,
+                                                           object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.away = true
+                self.onState?(.connecting)
+            }
+        }
+    }
+
+    func wake() {
+        // Found again `-TrekDemoReconnect` seconds after the app came back.
+        guard away else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Launch.demoReconnect) { [weak self] in
+            guard let self, self.away else { return }
+            self.away = false
+            self.onState?(.connected)
+        }
+    }
 
     @discardableResult
     func send(_ message: ClientMessage, id: String?) -> Bool {
+        if away { return false }
         take(message, id: id)
         return true
     }
@@ -1171,6 +1200,18 @@ final class MockHost: Backend {
         seq[id] = 0
         items[id] = []
         for (body, at, extras) in DemoMac.markdownThread(endingAt: now) {
+            add(id, body, at: at)
+            if let extras, let last = items[id]?.indices.last { items[id]?[last].extras = extras }
+        }
+        rewritten[id] = seq[id]
+
+        // The answer whose list items the iPhone cut short with "…" (2026-11-29), word for word.
+        id = "t-wrap"
+        threads.insert(t(id, "Trek dev", "p-trek", "claude-code", "claude-opus-5-5", .idle, section: .inbox,
+                         branch: "main", ago: 2), at: 6)
+        seq[id] = 0
+        items[id] = []
+        for (body, at, extras) in DemoMac.wrapThread(endingAt: now) {
             add(id, body, at: at)
             if let extras, let last = items[id]?.indices.last { items[id]?[last].extras = extras }
         }

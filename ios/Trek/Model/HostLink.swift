@@ -20,7 +20,9 @@ final class HostLink: Identifiable, Equatable {
     var kind: MachineKind { MachineKind(platform: paired.platform) }
 
     var host: HostInfo?
-    var connection: ConnectionState = .idle
+    var connection: ConnectionState = .idle {
+        didSet { if connection != oldValue { connectionMoved(from: oldValue) } }
+    }
     /// What the connection is doing, in words, while it's connecting, connected or offline.
     var connectionDetail: String?
     /// Those words send the user to iOS Settings (Local Network is off for Trek).
@@ -98,15 +100,26 @@ final class HostLink: Identifiable, Equatable {
         let id = "\(nextRequest)"
         nextRequest += 1
         if let then { replies[id] = then }
-        // Not connected: nothing went, and whoever waits for the answer hears so now.
         guard backend.send(message, id: id) else {
-            reply(id, .error(re: id, code: .notSent, message: AppModel.notConnected))
+            // Not connected yet, though it's coming back (the app just came to the front, a
+            // notification opened a thread before the Mac said hello): it goes once it's up.
+            // Otherwise nothing went, and whoever waits for the answer hears so now.
+            if then != nil, comingBack, Self.waits(message) {
+                hold(message, id: id)
+            } else {
+                reply(id, .error(re: id, code: .notSent, message: AppModel.notConnected(self)))
+            }
             return id
         }
-        // It went. Whoever waits for the answer doesn't wait for ever: one that hasn't come in
-        // time (a host call stuck on the Mac) fails it. An answer that comes later still finds no
-        // one waiting; a transcript's is applied all the same (`AppModel.handle`).
-        if then != nil, let wait = ReplyTimeout.seconds(for: message) {
+        awaitReply(to: message, id: id, waited: then != nil)
+        return id
+    }
+
+    /// `message` went as `id`. Whoever waits for the answer doesn't wait for ever: one that hasn't
+    /// come in time (a host call stuck on the Mac) fails it. An answer that comes later still
+    /// finds no one waiting; a transcript's is applied all the same (`AppModel.handle`).
+    private func awaitReply(to message: ClientMessage, id: String, waited: Bool) {
+        if waited, let wait = ReplyTimeout.seconds(for: message) {
             // Its words now: the timer must not hold the message (a piece of a file) while it waits.
             let words = ReplyTimeout.words(for: message, machine: name)
             after(wait) { [weak self] in
@@ -115,7 +128,89 @@ final class HostLink: Identifiable, Equatable {
                 self.reply(id, .error(re: id, code: .timedOut, message: words))
             }
         }
-        return id
+    }
+
+    // MARK: Asks that wait for the connection
+
+    /// An ask made while the connection was coming back, sent once it's up.
+    private struct Held {
+        var id: String
+        var message: ClientMessage
+    }
+    @ObservationIgnored private var held: [Held] = []
+    /// How long an ask waits for the connection to come back before it fails, naming the machine.
+    static let holdFor: TimeInterval = 10
+    /// When the app last came back to the front, or a notification opened one of this machine's
+    /// threads: its connection is being found again (it may still say offline from before).
+    @ObservationIgnored var wokeAt: TimeInterval?
+    /// The clock `wokeAt` is read on (a test runs time by hand).
+    @ObservationIgnored var now: () -> TimeInterval = { Date().timeIntervalSinceReferenceDate }
+
+    /// The connection is coming back by itself, so an ask can wait for it: it's being made, it
+    /// says it's up (and finds out otherwise), or it was down when the app came back to the front
+    /// a moment ago. Not when the Mac refused this iPhone, or a search ended without finding it.
+    var comingBack: Bool {
+        switch connection {
+        case .idle, .connecting, .connected: true
+        case .offline: wokeAt.map { now() - $0 < Self.holdFor } ?? false
+        case .unauthorized, .identityChanged: false
+        }
+    }
+
+    /// Whether `message` waits for the connection: what a screen asks for by itself (a page of a
+    /// transcript, usage, a picture). A transcript's subscription doesn't: a new connection asks
+    /// again for every open one by itself (`AppModel.attach`). Nor do the user's own words: they
+    /// come back to the composer at once, rather than going some seconds after they were cleared.
+    static func waits(_ message: ClientMessage) -> Bool {
+        switch message {
+        case .subscribe, .unsubscribe, .pair, .hello: false
+        case .send, .sendConsult, .newThread, .sideChat: false
+        default: true
+        }
+    }
+
+    /// How many asks wait for the connection (a test reads it).
+    var heldCount: Int { held.count }
+
+    private func hold(_ message: ClientMessage, id: String) {
+        protocolLog.info("Request \(id, privacy: .public) waits for \(self.name, privacy: .public) to connect")
+        held.append(Held(id: id, message: message))
+        after(Self.holdFor) { [weak self] in
+            guard let self, let i = self.held.firstIndex(where: { $0.id == id }) else { return }
+            self.held.remove(at: i)
+            protocolLog.error("Request \(id, privacy: .public) gave up waiting for \(self.name, privacy: .public)")
+            self.reply(id, .error(re: id, code: .notSent, message: AppModel.notConnected(self)))
+        }
+    }
+
+    /// The connection is up: what waited goes now. Down for good: it fails, naming the machine.
+    private func connectionMoved(from was: ConnectionState) {
+        guard !held.isEmpty else { return }
+        switch connection {
+        case .connected:
+            let going = held
+            held.removeAll()
+            for h in going {
+                if backend.send(h.message, id: h.id) {
+                    awaitReply(to: h.message, id: h.id, waited: true)
+                } else {
+                    reply(h.id, .error(re: h.id, code: .notSent, message: AppModel.notConnected(self)))
+                }
+            }
+        case .unauthorized, .identityChanged:
+            failHeld()
+        case .offline where was == .connecting:
+            // The search ended without finding it: the thread's banner says so, with Try now.
+            failHeld()
+        default:
+            break
+        }
+    }
+
+    private func failHeld() {
+        let failing = held
+        held.removeAll()
+        for h in failing { reply(h.id, .error(re: h.id, code: .notSent, message: AppModel.notConnected(self))) }
     }
 
     /// Failures of an action become a toast; `ok` runs on success.
@@ -135,8 +230,10 @@ final class HostLink: Identifiable, Equatable {
     /// The connection went: the answers still awaited aren't coming (a request isn't sent again
     /// by itself, the host may have done it already), so what waits on them stops waiting.
     func failPending(_ why: String = "The connection dropped. Check that it went through before trying again.") {
-        let waiting = replies
-        replies.removeAll()
+        // What never went keeps waiting for the next connection (`held`): only what went is lost.
+        let unsent = Set(held.map(\.id))
+        let waiting = replies.filter { !unsent.contains($0.key) }
+        for id in waiting.keys { replies[id] = nil }
         for (id, f) in waiting { f(.error(re: id, code: .dropped, message: why)) }
     }
 

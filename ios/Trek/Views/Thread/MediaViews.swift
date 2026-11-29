@@ -139,6 +139,10 @@ struct AnswerImage: View {
                         .resizable()
                         .scaledToFit()
                         .frame(maxHeight: tallest, alignment: .leading)
+                        // Its own proportions, whatever height it's offered: measured with no
+                        // limit, the frame alone took all of `tallest` (bars above and below a
+                        // wide shot), and gave it up again to the text beside it when laid out.
+                        .fixedSize(horizontal: false, vertical: true)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Trek.border, lineWidth: 0.5))
                         .transition(.opacity)
