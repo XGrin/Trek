@@ -26,8 +26,32 @@ struct ThreadView: View {
 @Observable
 final class ComposerState {
     var draft = "" {
-        didSet { if draft != oldValue { onDraft?(draft) } }
+        didSet {
+            guard draft != oldValue else { return }
+            // Checked here, on every write, not where a view sees the change: the keyboard's
+            // write-back can land in the same update as the clearing, and a view then sees no
+            // change at all (2026-11-29: a dictated steer stayed in the composer after it went).
+            if echoing() {
+                // Emptied once the field's own update is over: emptied inside it, the field kept
+                // showing the words while the composer held none.
+                let echo = draft
+                later { [weak self] in
+                    guard let self, self.draft == echo else { return }
+                    self.draft = ""
+                    // The field itself still shows the words the keyboard put in it (SwiftUI
+                    // doesn't hand it the empty draft): the composer clears it (`Composer`).
+                    self.echoDropped = (self.echoDropped.count + 1, echo)
+                }
+                return
+            }
+            onDraft?(draft)
+        }
     }
+    /// Bumped with the words each time the keyboard's write-back was emptied: the field showing
+    /// them is cleared too.
+    var echoDropped: (count: Int, text: String) = (0, "")
+    /// Runs `work` once the current update is over (a test runs it at once).
+    @ObservationIgnored var later: (@escaping @MainActor () -> Void) -> Void = { work in DispatchQueue.main.async { work() } }
     /// Told the text whenever it changes, to keep it (`DraftStore`).
     @ObservationIgnored var onDraft: ((String) -> Void)?
     var photos: [PickedPhoto] = []
@@ -51,13 +75,17 @@ final class ComposerState {
     /// cleared: dictation finishing, or a correction or prediction it was holding being committed
     /// as the field lets go of it. Then the field keeps showing the message that went.
     @ObservationIgnored private var sent: (text: String, at: Date)?
+    /// The clock the watch runs on (a test sets it).
+    @ObservationIgnored var now: () -> Date = { Date() }
 
-    /// How long after a send the keyboard's write-back is told from typing.
-    static let echoWindow: TimeInterval = 1.5
+    /// How long after a send the keyboard's write-back is told from typing. Dictation's last pass
+    /// can land seconds after the message went; a keystroke ends the watch long before this.
+    static let echoWindow: TimeInterval = 8
 
     /// A message went: the composer starts empty.
-    func cleared(after text: String, at now: Date = .now) {
-        sent = (text, now)
+    func cleared(after text: String, at time: Date? = nil) {
+        KeyboardEcho.after(sending: text)
+        sent = (text, time ?? now())
         draft = ""
         photos = []
         for f in files { f.discard() }
@@ -86,25 +114,50 @@ final class ComposerState {
     /// The draft changed: if that's the keyboard putting back what was just sent, it's emptied
     /// again (and true comes back). Anything else typed ends the watch.
     @discardableResult
-    func dropEcho(at now: Date = .now) -> Bool {
-        guard let s = sent, !draft.isEmpty else { return false }
-        guard now.timeIntervalSince(s.at) < Self.echoWindow, Self.isEcho(draft, of: s.text) else {
-            sent = nil
-            return false
-        }
+    func dropEcho(at time: Date? = nil) -> Bool {
+        guard echoing(at: time) else { return false }
         draft = ""
         return true
     }
 
-    /// `text` is `sent` written back whole, maybe with its last word corrected: no keystroke
-    /// makes most of a message at once.
+    /// The draft is the keyboard writing back what was just sent. Anything else ends the watch;
+    /// an echo doesn't (dictation can hand its words back more than once).
+    private func echoing(at time: Date? = nil) -> Bool {
+        guard let s = sent, !draft.isEmpty else { return false }
+        guard (time ?? now()).timeIntervalSince(s.at) < Self.echoWindow, Self.isEcho(draft, of: s.text) else {
+            sent = nil
+            return false
+        }
+        return true
+    }
+
+    /// `text` is `sent` written back by the keyboard, at once: whole; as dictation's last pass
+    /// leaves it (its capitals and punctuation changed, a word or two heard again); or a piece of
+    /// it of two words or more (the phrase dictation was still finishing). No keystroke makes
+    /// any of these, and a suggestion tapped is one word.
     nonisolated static func isEcho(_ text: String, of sent: String) -> Bool {
         let a = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let b = sent.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !a.isEmpty, !b.isEmpty else { return false }
         if a == b { return true }
+        // Its last word corrected.
         let shared = a.commonPrefix(with: b).count
-        return shared >= 4 && shared * 10 >= b.count * 7 && a.count * 10 >= b.count * 7
+        if shared >= 4 && shared * 10 >= b.count * 7 && a.count * 10 >= b.count * 7 { return true }
+        let wa = words(a), wb = words(b)
+        guard !wa.isEmpty, !wb.isEmpty else { return false }
+        if wa == wb { return true }
+        // A piece of it, whole.
+        if wa.count >= 2, a.count >= 8, wb.count > wa.count,
+           (0...(wb.count - wa.count)).contains(where: { Array(wb[$0..<$0 + wa.count]) == wa }) { return true }
+        // Heard again: about as long, and nearly all its words the message's.
+        let known = Set(wb)
+        return wa.count >= 3 && wa.count * 10 >= wb.count * 7 && wa.count * 10 <= wb.count * 13
+            && wa.filter(known.contains).count * 10 >= wa.count * 8
+    }
+
+    /// Its words, lower-cased, without punctuation.
+    nonisolated private static func words(_ s: String) -> [String] {
+        s.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" && $0 != "’" }.map(String.init)
     }
 }
 
@@ -1219,7 +1272,7 @@ private struct ComposerArea: View {
                 Composer(text: $c.draft.timed("keystroke"), mode: $c.mode, photos: $c.photos, files: $c.files,
                          placeholder: "Message \(thread?.agent.name ?? "the agent")",
                          working: working, uploads: model.serves(.uploads, on: threadID), uploading: composer.uploading,
-                         focusRequest: composer.focusRequest, send: send, stop: {
+                         focusRequest: composer.focusRequest, echoDropped: composer.echoDropped, send: send, stop: {
                              felt = Felt(feedback: .impact(weight: .medium))
                              model.interrupt(threadID)
                          })
@@ -1273,8 +1326,7 @@ private struct ComposerArea: View {
             if !Task.isCancelled { kidWaited = true }
         }
         .onChange(of: composer.draft) {
-            // The keyboard put back the message just sent: it stays gone.
-            if composer.dropEcho() { return }
+            // (The keyboard putting back the message just sent is undone by the composer itself.)
             // `/` typed at the start: the picker wants the thread's commands (asked again each
             // time, as the agent's may have changed).
             let draft = composer.draft

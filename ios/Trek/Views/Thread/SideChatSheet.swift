@@ -239,7 +239,7 @@ private struct SideChatDraft: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Composer(text: $c.draft, mode: .constant(.steer), photos: $c.photos, files: .constant([]),
                      placeholder: "Ask \(thread?.agent.name ?? "the agent")", working: false, uploads: false, uploading: starting,
-                     focusRequest: composer.focusRequest, send: send, stop: {})
+                     focusRequest: composer.focusRequest, echoDropped: composer.echoDropped, send: send, stop: {})
                 .padding(.horizontal, 14)
                 .padding(.bottom, 6)
                 .padding(.top, 8)

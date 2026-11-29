@@ -101,39 +101,46 @@ struct ComposerEchoTests {
 
     @Test func theKeyboardWritingTheMessageBackIsUndone() {
         let c = ComposerState()
-        let sent = Date()
+        c.later = { $0() }
+        var t = Date()
+        c.now = { t }
         c.draft = "Also check the snooze picker"
-        c.cleared(after: c.draft, at: sent)
+        c.cleared(after: c.draft)
         // Dictation finishing, or a held correction committed, puts it all back at once.
+        t += 0.2
         c.draft = "Also check the snooze picker"
-        #expect(c.dropEcho(at: sent.addingTimeInterval(0.2)))
         #expect(c.draft.isEmpty)
         // With its last word corrected.
+        t += 0.2
         c.draft = "Also check the snooze pickers"
-        #expect(c.dropEcho(at: sent.addingTimeInterval(0.4)))
         #expect(c.draft.isEmpty)
     }
 
     @Test func whatsTypedNextStays() {
         let c = ComposerState()
-        let sent = Date()
+        c.later = { $0() }
+        var t = Date()
+        c.now = { t }
         c.draft = "Also check the snooze picker"
-        c.cleared(after: c.draft, at: sent)
+        c.cleared(after: c.draft)
+        t += 0.3
         c.draft = "A"
-        #expect(!c.dropEcho(at: sent.addingTimeInterval(0.3)))
         #expect(c.draft == "A")
         // Typing ended the watch: even the same words later are the user's.
+        t += 0.2
         c.draft = "Also check the snooze picker"
-        #expect(!c.dropEcho(at: sent.addingTimeInterval(0.5)))
+        #expect(c.draft == "Also check the snooze picker")
     }
 
-    @Test func afterAMomentItsTheUsers() {
+    @Test func afterAWhileItsTheUsers() {
         let c = ComposerState()
-        let sent = Date()
+        c.later = { $0() }
+        var t = Date()
+        c.now = { t }
         c.draft = "Send it again"
-        c.cleared(after: c.draft, at: sent)
+        c.cleared(after: c.draft)
+        t += ComposerState.echoWindow + 0.1
         c.draft = "Send it again"
-        #expect(!c.dropEcho(at: sent.addingTimeInterval(ComposerState.echoWindow + 0.1)))
         #expect(c.draft == "Send it again")
     }
 

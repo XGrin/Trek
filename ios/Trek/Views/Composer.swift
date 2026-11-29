@@ -17,6 +17,9 @@ struct Composer: View {
     var uploading = false
     /// Bumped to bring the keyboard up.
     var focusRequest = 0
+    /// The keyboard wrote back the message just sent and the draft was emptied
+    /// (`ComposerState.echoDropped`): the field showing the words is emptied too.
+    var echoDropped: (count: Int, text: String) = (0, "")
     var send: () -> Void
     var stop: () -> Void
     @FocusState private var focused: Bool
@@ -185,6 +188,7 @@ struct Composer: View {
         .animation(.snappy(duration: 0.2), value: empty)
         .animation(motion ? .snappy(duration: 0.2) : nil, value: voice.listening)
         .onChange(of: focusRequest) { focused = true }
+        .onChange(of: echoDropped.count) { FieldEcho.clear(echoDropped.text) }
         // Listening can't carry on in the background; keep the words rather than lose them.
         .onChange(of: scenePhase) { _, phase in
             if phase != .active && voice.listening { keepDictation(focus: false) }
@@ -237,5 +241,41 @@ private struct DictationWave: View {
         .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.15)],
                              startPoint: .leading, endPoint: .trailing))
         .accessibilityHidden(true)
+    }
+}
+
+/// The text field being typed in, emptied when it still shows the message just sent. The
+/// keyboard writes into it behind SwiftUI's back (dictation's last pass landing after the send),
+/// and SwiftUI then leaves it showing those words though the draft it's bound to is empty: the
+/// next keystroke would bring them all back.
+enum FieldEcho {
+    static func clear(_ echo: String) {
+        guard !echo.isEmpty else { return }
+        // The field being typed in that shows exactly those words, in whichever window it is.
+        for view in FirstResponder.all() {
+            if let tv = view as? UITextView, tv.text == echo {
+                tv.text = ""
+            } else if let tf = view as? UITextField, tf.text == echo {
+                tf.text = ""
+            }
+        }
+    }
+}
+
+/// The views the keyboard types into: each window's first responder.
+enum FirstResponder {
+    static func all() -> [UIView] {
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        func find(_ v: UIView) -> UIView? {
+            if v.isFirstResponder { return v }
+            for s in v.subviews { if let f = find(s) { return f } }
+            return nil
+        }
+        return windows.compactMap(find)
+    }
+
+    /// The key window's.
+    static func find() -> UIView? {
+        all().first { $0.window?.isKeyWindow == true } ?? all().first
     }
 }
