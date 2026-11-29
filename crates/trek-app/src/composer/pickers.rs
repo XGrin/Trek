@@ -1065,7 +1065,7 @@ fn model_panel<H: PickerHost>(
         .zip(&selected_at)
         .map(|(name, selected)| {
             let tick = if *selected { MODEL_ROW_TICK } else { 0. };
-            let windows = if fluent::WINDOWS { 3. } else { 0. };
+            let windows = look::PICKED_ROW_START - 9.;
             (
                 model_names::row_name(name),
                 MODEL_PANEL_W - MODEL_ROW_CHROME - tick - windows,
@@ -1112,7 +1112,7 @@ fn model_panel<H: PickerHost>(
         // it's simply the row's own text, on the row's own fill; past the row, a box.
         let fits_row = !is_fav && measure(&whole) <= shown_w[i] + MODEL_ROW_STAR;
         let key_tip = (keyed && i == cursor && cut.is_some()).then(|| {
-            let windows = if fluent::WINDOWS { 3. } else { 0. };
+            let windows = look::PICKED_ROW_START - 9.;
             let full = h_flex()
                 .id("model-full-name")
                 .test_support()

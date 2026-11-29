@@ -152,13 +152,16 @@ pub fn row(id: impl Into<ElementId>, active: bool, cx: &App) -> Stateful<Div> {
         .hover(move |s| s.bg(fill))
 }
 
+/// Where a [`picked_row`]'s content starts: Windows' further in than a [`row`]'s 9, for its bar.
+pub const PICKED_ROW_START: f32 = if fluent::WINDOWS { 12. } else { 9. };
+
 /// A [`row`] that can be the one chosen. Not for a row lit because its side menu is open: that's
 /// [`row`]'s `active`, and Windows' accent bar would say it was picked. Windows starts these rows
 /// further in, or the bar beside an effort's signal reads as one more of its bars.
 pub fn picked_row(id: impl Into<ElementId>, selected: bool, cx: &App) -> Stateful<Div> {
     row(id, selected, cx)
         .relative()
-        .when(fluent::WINDOWS, |el| el.pl(px(12.)))
+        .pl(px(PICKED_ROW_START))
         .children(fluent::selection_bar(selected, cx))
 }
 
