@@ -823,8 +823,20 @@ mod native {
     pub fn can_go_forward(_: &wry::WebView) -> bool {
         true
     }
-    pub fn is_loading(_: &wry::WebView) -> bool {
-        false
+    /// WebKitGTK's own word, as WKWebView's `isLoading` is on the Mac: `watch_load` waits on
+    /// it, so a page slow to answer isn't called failed (a constant `false` here gave every load
+    /// that took over 1.5 s to commit Trek's error page, over the page itself).
+    pub fn is_loading(wv: &wry::WebView) -> bool {
+        #[cfg(target_os = "linux")]
+        {
+            use wry::WebViewExtUnix as _;
+            webkit2gtk::WebViewExt::is_loading(&wv.webview())
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = wv;
+            false
+        }
     }
     pub fn go_back(wv: &wry::WebView) {
         let _ = wv.evaluate_script("history.back()");
@@ -1042,6 +1054,17 @@ fn form_guard(id: u64, on: bool) {
 /// place of the `Window` (see `BrowserPanel::build_view`). The editor's preview uses it too.
 #[derive(Clone, Copy)]
 pub(crate) struct ParentWindow(raw_window_handle::RawWindowHandle);
+
+/// Whether `watch_load` should give up on a load that hasn't committed: its view stopped
+/// loading without a page (`loading` now, `seen_loading` at any look so far), never started
+/// within 1.5 s, or has been loading for 90 s. A view still loading is waited on, however slow
+/// the network or its web process is to start.
+fn load_stalled(loading: bool, seen_loading: bool, elapsed: Duration) -> bool {
+    if loading {
+        return elapsed >= Duration::from_secs(90);
+    }
+    seen_loading || elapsed >= Duration::from_millis(1500)
+}
 
 impl ParentWindow {
     /// `None` where there's no native window (GPUI's test windows), and on Linux where a web view
@@ -3145,7 +3168,9 @@ impl BrowserPanel {
     }
 
     /// WKWebView shows nothing when a load fails, so notice it and show Trek's error page.
-    /// (WebView2 shows an error page of its own, and says so: see `native::watch`.)
+    /// (WebView2 shows an error page of its own, and says so: see `native::watch`.) WebKitGTK
+    /// says why a load failed (`webkitgtk.rs`), and is watched the same way for one that never
+    /// starts; both say whether they're loading (`native::is_loading`), which is what this waits on.
     fn watch_load(&mut self, id: u64, seq: u64, url: String, cx: &mut Context<Self>) {
         if url.starts_with("trek://") || cfg!(windows) {
             return;
@@ -3166,9 +3191,7 @@ impl BrowserPanel {
                 });
                 let Ok(Some(loading)) = state else { return };
                 seen_loading |= loading;
-                if loading && started.elapsed() < Duration::from_secs(90)
-                    || !seen_loading && started.elapsed() < Duration::from_millis(1500)
-                {
+                if !load_stalled(loading, seen_loading, started.elapsed()) {
                     continue;
                 }
                 let _ = this.update(cx, |this, cx| this.show_load_error(id, url, cx));
@@ -6436,10 +6459,26 @@ mod tests {
     use super::{
         DRAWN_DARK_JS, ERROR_URL, FAVICON_MAX_BYTES, Page, SAFARI_FALLBACK, START_URL,
         decode_favicon, download_favicon, error_page_why, extract_title, favicon_url, for_log,
-        force_dark_js, from_view, from_webview2, host_of, normalize, plist_version,
+        force_dark_js, from_view, from_webview2, host_of, load_stalled, normalize, plist_version,
         safari_user_agent, same_origin, scheme_lags_a_load, snap_frame, to_view, to_webview2,
     };
     use gpui_kit::ImageFormat;
+
+    /// A load still under way is waited on however long it takes to commit (Linux's live check
+    /// had example.net take 2.3 s on a busy runner, and Trek's error page went over the page when
+    /// WebKitGTK couldn't say it was loading); one that stopped without a page, never started,
+    /// or hangs is given up on.
+    #[test]
+    fn a_load_under_way_is_waited_on() {
+        use std::time::Duration;
+        let ms = Duration::from_millis;
+        assert!(!load_stalled(true, true, ms(2_300)), "slow to commit");
+        assert!(!load_stalled(true, true, ms(89_000)));
+        assert!(load_stalled(true, true, ms(90_000)), "hung");
+        assert!(load_stalled(false, true, ms(400)), "stopped without a page");
+        assert!(!load_stalled(false, false, ms(1_400)), "not started yet");
+        assert!(load_stalled(false, false, ms(1_500)), "never started");
+    }
 
     /// The log names a page without what sign-ins put in its address: the query, the fragment, a
     /// name and password.
