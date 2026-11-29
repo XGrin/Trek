@@ -2115,10 +2115,16 @@ fn attention(
         }
         // The first banner is where macOS asks for Notifications (its own prompt, with no room
         // for a reason): the card on Trek's window says why, for when the user is back, and
-        // goes by itself once they're allowed.
-        workspace.update(cx, |ws, cx| {
-            ws.ask_for(crate::setup::Feature::Banners, true, cx)
-        });
+        // goes by itself once they're allowed. Only while they've never been asked: banners
+        // turned down (on a Mac, or off for Trek in Windows' settings) were the user's choice,
+        // which Settings › Notifications shows.
+        if crate::permissions::status(crate::permissions::Permission::Notifications)
+            == crate::permissions::Status::NotYet
+        {
+            workspace.update(cx, |ws, cx| {
+                ws.ask_for(crate::setup::Feature::Banners, true, cx)
+            });
+        }
     }
     if alert.toast {
         let Some(target) = notice_window(workspace, front, cx) else {

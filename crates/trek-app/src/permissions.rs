@@ -237,6 +237,16 @@ pub fn demo_set(p: Permission, s: Status) {
     }
 }
 
+/// Back to what this process reads for `p` (`ask off`).
+#[cfg(feature = "shots")]
+pub fn demo_clear(p: Permission) {
+    if let Ok(mut d) = DEMO.lock()
+        && let Some(set) = d.as_mut()
+    {
+        set.remove(&p);
+    }
+}
+
 /// Show macOS's prompt for `p` (see `Permission::grant`).
 pub fn prompt(p: Permission) {
     imp::prompt(p)

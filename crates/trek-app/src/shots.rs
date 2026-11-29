@@ -4738,7 +4738,15 @@ fn run(ws: &Entity<Workspace>, verb: &str, arg: &str, cx: &mut App) -> anyhow::R
             }
             // A feature's permissions asked for in context, as its first use asks
             // (`ask computer-use|dictation|banners|protected-folder`; `ask off` puts it away).
-            ("ask", "off") => ws.dismiss_permission_ask(cx),
+            // `ask off` also gives back what the permissions really are.
+            ("ask", "off") => {
+                if let Some(feature) = ws.permission_ask.clone() {
+                    for p in feature.needs() {
+                        crate::permissions::demo_clear(*p);
+                    }
+                }
+                ws.dismiss_permission_ask(cx)
+            }
             ("ask", key) => {
                 let Some(feature) = crate::setup::Feature::from_key(key) else {
                     anyhow::bail!("ask: computer-use|dictation|banners|protected-folder|off");
