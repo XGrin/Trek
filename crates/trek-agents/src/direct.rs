@@ -1405,7 +1405,8 @@ async fn session(
                                         true,
                                     )
                                     .map(afford);
-                                    let can_raise = matches!((sent, raised), (Some(s), Some(r)) if r > s);
+                                    let can_raise =
+                                        matches!((sent, raised), (Some(s), Some(r)) if r > s);
                                     let lower = lower_effort(
                                         lowered.unwrap_or(effort),
                                         provider,
@@ -1450,7 +1451,10 @@ async fn session(
                                                 [] => String::new(),
                                                 [one] => format!(", even with {one}"),
                                                 [rest @ .., last] => {
-                                                    format!(", even with {} and {last}", rest.join(", "))
+                                                    format!(
+                                                        ", even with {} and {last}",
+                                                        rest.join(", ")
+                                                    )
                                                 }
                                             };
                                             let message = match (cut_off, quirks.afford) {
@@ -2628,9 +2632,7 @@ fn lower_effort(
         .into_iter()
         .rev()
         .filter(|e| *e < effort)
-        .find(|e| {
-            reasoning_sent(*e, provider, model, caps, quirks).is_some_and(|sent| sent != now)
-        })
+        .find(|e| reasoning_sent(*e, provider, model, caps, quirks).is_some_and(|sent| sent != now))
 }
 
 /// The results of one answer's tool calls, `(id, output, ok)`, in the shape the wire wants:
@@ -9720,7 +9722,12 @@ print(`line 2: ${text}; lines: ${stdout.trim()}; exit ${exit_code}`);
         // A local model has no effort to lower: asked again, then nudged to answer.
         assert_eq!(s.bodies.lock().unwrap().len(), 5);
         let messages = s.body(4)["messages"].as_array().unwrap().clone();
-        assert!(user_texts(&messages).last().unwrap().ends_with(EMPTY_PROMPT));
+        assert!(
+            user_texts(&messages)
+                .last()
+                .unwrap()
+                .ends_with(EMPTY_PROMPT)
+        );
         s.finish().await;
     }
 
@@ -9840,7 +9847,10 @@ print(`line 2: ${text}; lines: ${stdout.trim()}; exit ${exit_code}`);
     #[test]
     fn the_empty_answer_ladder_passes_over_rungs_that_change_nothing() {
         let mut l = EmptyLadder::default();
-        assert_eq!(l.next(true, true, Some(Effort::Low)), Some(Recovery::MoreRoom));
+        assert_eq!(
+            l.next(true, true, Some(Effort::Low)),
+            Some(Recovery::MoreRoom)
+        );
         assert_eq!(
             l.next(true, false, Some(Effort::Low)),
             Some(Recovery::LessEffort(Effort::Low))
@@ -9854,7 +9864,10 @@ print(`line 2: ${text}; lines: ${stdout.trim()}; exit ${exit_code}`);
         assert_eq!(l.tried, vec!["a nudge to answer".to_string()]);
         // Not cut off: first just asked again.
         let mut l = EmptyLadder::default();
-        assert_eq!(l.next(false, true, Some(Effort::Off)), Some(Recovery::Again));
+        assert_eq!(
+            l.next(false, true, Some(Effort::Off)),
+            Some(Recovery::Again)
+        );
         assert_eq!(
             l.next(false, true, Some(Effort::Off)),
             Some(Recovery::LessEffort(Effort::Off))

@@ -1015,6 +1015,18 @@ how = { macos = "bash.", windows = "Git for Windows' bash (never WSL's), the scr
 code = ["crates/trek-agents/src/direct.rs", "crates/trek-agents/src/direct/executor.rs", "crates/trek-agents/src/direct/search.rs"]
 tests = ["crates/trek-agents/src/direct.rs", "crates/trek-agents/src/direct/search.rs", "crates/trek-agents/src/direct/script.rs", "crates/trek-script/examples/harness.rs", "crates/trek-bench/tests/bench.rs"]
 
+[[feature.promise]]
+what = "An empty or reasoning-only answer gets more output room, then one step less effort, then a nudge, each with a note, before the answer stops"
+macos = "crates/trek-agents/src/direct.rs::the_last_rung_nudges_and_only_then_the_answer_stops"
+windows = "crates/trek-agents/src/direct.rs::the_last_rung_nudges_and_only_then_the_answer_stops"
+linux = "crates/trek-agents/src/direct.rs::the_last_rung_nudges_and_only_then_the_answer_stops"
+
+[[feature.promise]]
+what = "Output capped by OpenRouter credit goes straight to less effort, and the stop says the credit is why"
+macos = "crates/trek-agents/src/direct.rs::output_capped_by_credit_goes_straight_to_less_effort_and_says_why"
+windows = "crates/trek-agents/src/direct.rs::output_capped_by_credit_goes_straight_to_less_effort_and_says_why"
+linux = "crates/trek-agents/src/direct.rs::output_capped_by_credit_goes_straight_to_less_effort_and_says_why"
+
 [[feature]]
 id = "agent-updates"
 area = "Agents"
