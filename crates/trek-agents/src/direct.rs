@@ -199,8 +199,7 @@ fn system_prompt(
          - Read a file before editing it. Keep edits small and in the file's own style.\n\
          - Each command runs in a new shell in this folder. A failed one ends with `[exit code N]`. When something fails, work out why before trying again, and don't repeat a call that didn't work.\n\
          - Long output is cut, with the whole of it saved to a file you can read or grep.\n\
-         - Before you finish, check the result against each thing the request asks for, on the cases it names rather than one example, and fix what falls short. The result mustn't rely on files you made only to try things.\n\
-         - A change you can't undo (a database write, a deploy, a message sent) is checked first, made once, then read back.\n\
+         - Before you finish, check the result against each thing asked, on the cases named, not just one example; it mustn't need your scratch files. A change you can't undo (a database write, a deploy) is made once, then read back.\n\
          - Keep going until the request is done or you're truly blocked, then say briefly what you did.\n",
         cwd.display()
     );
