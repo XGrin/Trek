@@ -3,18 +3,19 @@
 Thanks for helping. Bug reports, ideas, docs fixes and pull requests are all welcome.
 
 - **Bugs and ideas**: [open an issue](https://github.com/dokyit/Trek/issues/new/choose). Search first; add a +1 to an existing one rather than opening a twin.
+- **First contribution?** Issues labelled [good first issue](https://github.com/dokyit/Trek/labels/good%20first%20issue) are small, well scoped and say where to look. Comment on one to take it.
 - **Bigger changes**: open an issue first, so we agree on the shape before you spend a weekend on it.
 - **Security issues**: never in a public issue. See [SECURITY.md](SECURITY.md).
 - Everyone here follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Set up
 
-| | macOS | Windows |
-| --- | --- | --- |
-| OS | 13+, Apple silicon or Intel | 11 on x64 |
-| Toolchain | Full Xcode (not just the Command Line Tools) | Visual Studio 2022 Build Tools (C++ workload) + Windows SDK, CMake, and LLVM (libclang, for whisper.cpp's bindings; or set `LIBCLANG_PATH` to a folder with `libclang.dll`) |
-| Rust | pinned in [`rust-toolchain.toml`](rust-toolchain.toml); rustup installs it | same, MSVC toolchain |
-| Scripts | zsh | PowerShell 7 (`pwsh`) |
+| | macOS | Windows | Linux (a preview) |
+| --- | --- | --- | --- |
+| OS | 13+, Apple silicon or Intel | 11 on x64 | Ubuntu 22.04+, Debian 12+ or Fedora 40+; x86_64 or Arm |
+| Toolchain | Full Xcode (not just the Command Line Tools) | Visual Studio 2022 Build Tools (C++ workload) + Windows SDK, CMake, and LLVM (libclang, for whisper.cpp's bindings; or set `LIBCLANG_PATH` to a folder with `libclang.dll`) | The system libraries Trek links (GTK 3, WebKitGTK 4.1 and the rest): `sudo sh script/linux/packages.sh` on Ubuntu or Debian; the Fedora names are at the top of that script |
+| Rust | pinned in [`rust-toolchain.toml`](rust-toolchain.toml); rustup installs it | same, MSVC toolchain | same |
+| Scripts | zsh | PowerShell 7 (`pwsh`) | sh / zsh |
 
 ```sh
 git clone https://github.com/dokyit/Trek && cd Trek
@@ -83,6 +84,15 @@ cargo test --workspace
 CI runs both on macOS, Windows and Linux (`cargo fmt --all -- --check`, `cargo test --workspace --locked`).
 `crates/trek-app/tests` holds headless UI tests: Trek's real views on GPUI's test platform,
 with an in-memory database and the mock agent.
+
+What happens next:
+
+- A maintainer approves CI for a first pull request from a fork (GitHub asks for that once), and
+  it then runs on every push. Forks never get the release secrets.
+- Changes to the app also run the **live checks**, which start the real app on all three
+  platforms. A maintainer adds the `live` label when the pull request is ready for them.
+- `./bin/agent-cli` and the files under `.agents/` are tools the maintainers and their coding
+  agents use. You don't need them; `cargo fmt`, `cargo test` and the app itself are enough.
 
 For UI changes, check the change in the running app (the verify driver above) and add a
 before/after screenshot to the pull request. README and docs images come from

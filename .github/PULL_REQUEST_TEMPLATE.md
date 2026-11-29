@@ -14,9 +14,10 @@
 - [ ] `cargo fmt --all` and `cargo test --workspace` pass
 - [ ] Checked on macOS
 - [ ] Checked on Windows (or not affected)
+- [ ] Checked on Linux (or not affected)
 - [ ] Docs updated where behaviour changed
 
-## The other platform
+## The other platforms
 
 <!-- A fix or a feature made on one platform: what happens on the other? Same code (say which
      test covers both), done there too, or a gap recorded in docs/parity/ledger.toml with why.
@@ -24,4 +25,4 @@
      `cargo test -p trek-parity` until the ledger says what each platform does and the counts are
      recorded: TREK_PARITY_UPDATE=1 cargo test -p trek-parity. See docs/CROSS_PLATFORM.md. -->
 
-- [ ] Same on both platforms, done on both, or the difference is in docs/parity/ledger.toml
+- [ ] Same on every platform, done on each, or the difference is in docs/parity/ledger.toml
