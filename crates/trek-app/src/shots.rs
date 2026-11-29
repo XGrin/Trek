@@ -2504,6 +2504,10 @@ fn run(ws: &Entity<Workspace>, verb: &str, arg: &str, cx: &mut App) -> anyhow::R
         usage_demo(ws, cx);
         return Ok(());
     }
+    if verb == "models-demo" {
+        models_demo(ws, cx);
+        return Ok(());
+    }
     if verb == "limits-demo" {
         limits_demo(ws, cx);
         return Ok(());
@@ -5136,6 +5140,188 @@ fn id_text(id: &ElementId) -> String {
 
 /// `usage-demo`: plans and limits for the Usage card as Claude Code, Codex and Devin report them
 /// (Devin's as kept from an earlier run), without asking any real agent.
+/// The model menu with long lists, as real agents name them, for screenshots of the isolated app
+/// (which has the mock alone): an OpenCode-style ACP agent ("Abliteration") whose names carry
+/// their provider ("Google/Gemini 3.1 Pro Preview"), OpenRouter's ("Google: …", long ids, a
+/// context size each), Ollama's, Claude Code's and Codex's.
+fn models_demo(ws: &Entity<Workspace>, cx: &mut App) {
+    use trek_core::AgentId;
+    use trek_core::catalog::ModelInfo;
+    use trek_core::detect::{Availability, DetectedAgent};
+    let model = |id: &str, name: &str, context: Option<u64>| ModelInfo {
+        id: id.into(),
+        name: name.into(),
+        efforts: vec![],
+        tier: 1,
+        fast: None,
+        context,
+        caps: None,
+    };
+    let abliteration: Vec<ModelInfo> = [
+        (
+            "abliteration-ai/abliterated-model",
+            "abliteration.ai/Abliterated Model",
+        ),
+        (
+            "abliteration-ai/abliterated-model-large",
+            "abliteration.ai/Abliterated Model Large",
+        ),
+        (
+            "abliteration-ai/abliterated-model-large-flash",
+            "abliteration.ai/Abliterated Model Large Flash",
+        ),
+        (
+            "abliteration-ai/abliterated-model-large-v2",
+            "abliteration.ai/Abliterated Model Large V2",
+        ),
+        (
+            "google/deep-research-max-preview-04-2026",
+            "Google/Deep Research Max Preview (Apr-21-2026)",
+        ),
+        (
+            "google/deep-research-preview-04-2026",
+            "Google/Deep Research Preview (Apr-21-2026)",
+        ),
+        (
+            "google/gemini-2.5-flash-lite",
+            "Google/Gemini 2.5 Flash-Lite",
+        ),
+        (
+            "google/gemini-3-flash-preview",
+            "Google/Gemini 3 Flash Preview",
+        ),
+        (
+            "google/gemini-3.1-flash-live-preview",
+            "Google/Gemini 3.1 Flash Live Preview",
+        ),
+        (
+            "google/gemini-3.1-pro-preview",
+            "Google/Gemini 3.1 Pro Preview",
+        ),
+        (
+            "google/gemini-3.1-pro-preview-customtools",
+            "Google/Gemini 3.1 Pro Preview Custom Tools",
+        ),
+        (
+            "google/gemini-3.5-flash-lite",
+            "Google/Gemini 3.5 Flash Lite",
+        ),
+        (
+            "google/gemini-3.5-live-translate-preview",
+            "Google/Gemini 3.5 Live Translate Preview",
+        ),
+        ("google/gemini-3.6-flash", "Google/Gemini 3.6 Flash"),
+        ("google/gemma-4-26b-a4b-it", "Google/Gemma 4 26B A4B IT"),
+        (
+            "groq/canopylabs/orpheus-arabic-saudi",
+            "Groq/Canopy Labs Orpheus Arabic Saudi",
+        ),
+        ("groq/openai/gpt-oss-120b", "Groq/GPT OSS 120B"),
+        ("groq/whisper-large-v3-turbo", "Groq/Whisper Large V3 Turbo"),
+        (
+            "opencode-go/deepseek-v4.1-flash",
+            "OpenCode Go/DeepSeek V4.1 Flash 1017",
+        ),
+        (
+            "opencode-go/muse-spark-1.3-contributor",
+            "OpenCode Go/Muse Spark 1.3 Contributor",
+        ),
+    ]
+    .iter()
+    .map(|(id, name)| model(id, name, None))
+    .collect();
+    let openrouter: Vec<ModelInfo> = [
+        (
+            "google/gemini-3-pro-image",
+            "Google: Nano Banana Pro (Gemini 3 Pro Image)",
+            65_536,
+        ),
+        (
+            "google/gemini-3.1-pro-preview-customtools",
+            "Google: Gemini 3.1 Pro Preview Custom Tools",
+            1_048_576,
+        ),
+        (
+            "google/gemini-3.1-pro-preview",
+            "Google: Gemini 3.1 Pro Preview",
+            1_048_576,
+        ),
+        (
+            "google/gemini-3.1-pro-preview:batch",
+            "Google: Gemini 3.1 Pro Preview (batch)",
+            1_048_576,
+        ),
+        (
+            "deepseek/deepseek-v4.1-flash-1017:batch",
+            "DeepSeek: DeepSeek V4.1 Flash 1017 (batch)",
+            163_840,
+        ),
+        (
+            "deepseek/deepseek-v4-flash-vision-exp",
+            "DeepSeek: DeepSeek V4 Flash Vision Exp",
+            163_840,
+        ),
+        (
+            "thinkingmachines/inkling-small:batch",
+            "Thinking Machines: Inkling Small (batch)",
+            131_072,
+        ),
+        (
+            "anthropic/claude-opus-5.5",
+            "Anthropic: Claude Opus 5.5",
+            1_000_000,
+        ),
+        ("openai/gpt-5.6-sol", "OpenAI: GPT-5.6 Sol", 400_000),
+    ]
+    .iter()
+    .map(|(id, name, ctx)| model(id, name, Some(*ctx)))
+    .collect();
+    let found = |agent: AgentId, models: &[&str]| DetectedAgent {
+        name: agent.display_name(),
+        agent,
+        path: None,
+        version: Some("1.0.0".into()),
+        availability: Availability::Ready,
+        models: models.iter().map(|m| m.to_string()).collect(),
+        install_hint: None,
+    };
+    trek_core::catalog::set_added_agents(&[trek_core::registry::AddedAgent {
+        id: "abliteration".into(),
+        name: "Abliteration".into(),
+        command: "true".into(),
+        ..Default::default()
+    }]);
+    ws.update(cx, |ws, cx| {
+        let ablit = AgentId::Acp("abliteration".into());
+        ws.agents = vec![
+            found(AgentId::ClaudeCode, &[]),
+            found(AgentId::Codex, &[]),
+            found(ablit.clone(), &[]),
+            found(AgentId::Direct("openrouter".into()), &["x"]),
+            found(
+                AgentId::Direct("ollama".into()),
+                &[
+                    "qwen3-coder:30b",
+                    "hf.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:Q4_K_M",
+                    "huihui_ai/qwen3-abliterated:8b",
+                    "llama3.2",
+                ],
+            ),
+        ];
+        ws.acp_info.insert(
+            ablit.key(),
+            Ok(trek_agents::AcpInfo {
+                models: abliteration,
+                auth_methods: vec![],
+                needs_auth: false,
+                plan: Some(true),
+            }),
+        );
+        ws.direct_models.insert("openrouter".into(), openrouter);
+        cx.notify();
+    });
+}
+
 fn usage_demo(ws: &Entity<Workspace>, cx: &mut App) {
     use trek_agents::{AgentStatus, UsageLimit};
     use trek_core::AgentId;
