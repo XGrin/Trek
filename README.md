@@ -7,7 +7,7 @@
 <p><b>Every agent. One trail.</b></p>
 
 <p>A free, open-source native desktop app that runs your coding agents from one inbox.<br>
-Claude Code, Codex, OpenCode, Cursor, Copilot, API and local models. On macOS and Windows, with an iPhone companion and a remote for any phone’s browser.</p>
+Claude Code, Codex, OpenCode, Cursor, Copilot, API and local models. On macOS, Windows and Linux (a preview), with an iPhone companion and a remote for any phone’s browser.</p>
 
 <p>
   <a href="https://github.com/dokyit/Trek/releases/latest"><img src="https://img.shields.io/github/v/release/dokyit/Trek?label=release&color=F4692B" alt="Latest release"></a>
