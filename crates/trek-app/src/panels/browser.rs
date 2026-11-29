@@ -896,6 +896,15 @@ thread_local! {
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 enum Msg {
     Title(u64, String),
+    /// `watch_load` gave up on tab `tab`'s load number `seq`: sent through the channel the
+    /// view's own events come by, so it's weighed after any of them already sent (a page that
+    /// committed and finished while the panel was busy isn't then taken for a failure).
+    LoadStalled {
+        tab: u64,
+        seq: u64,
+        url: String,
+        why: &'static str,
+    },
     Load {
         tab: u64,
         finished: bool,
@@ -1128,6 +1137,11 @@ impl Page {
             nav_seq: 1,
             committed_seq: 0,
         }
+    }
+
+    /// Load number `seq` is still the one asked for, and nothing has committed for it.
+    fn uncommitted(&self, seq: u64) -> bool {
+        self.nav_seq == seq && self.committed_seq < seq
     }
 
     /// The panel asked for a new load; its number, for `watch_load`.
@@ -3175,6 +3189,7 @@ impl BrowserPanel {
         if url.starts_with("trek://") || cfg!(windows) {
             return;
         }
+        let tx = self.tx.clone();
         let task = cx.spawn(async move |this, cx| {
             let started = Instant::now();
             let mut seen_loading = false;
@@ -3184,7 +3199,7 @@ impl BrowserPanel {
                     .await;
                 let state = this.update(cx, |this, cx| {
                     let tab = this.tab_mut(id)?;
-                    if tab.page.nav_seq != seq || tab.page.committed_seq >= seq {
+                    if !tab.page.uncommitted(seq) {
                         return None;
                     }
                     Some(native::is_loading(tab.view.read(cx).raw()))
@@ -3194,7 +3209,17 @@ impl BrowserPanel {
                 if !load_stalled(loading, seen_loading, started.elapsed()) {
                     continue;
                 }
-                let _ = this.update(cx, |this, cx| this.show_load_error(id, url, cx));
+                let why = match (loading, seen_loading) {
+                    (true, _) => "still loading after 90 s",
+                    (false, true) => "stopped without a page",
+                    (false, false) => "never started",
+                };
+                let _ = tx.try_send(Msg::LoadStalled {
+                    tab: id,
+                    seq,
+                    url,
+                    why,
+                });
                 return;
             }
         });
@@ -3265,6 +3290,15 @@ impl BrowserPanel {
                 }
                 #[cfg(not(target_os = "macos"))]
                 let _ = (id, opener, url, size);
+            }
+            Msg::LoadStalled { tab, seq, url, why } => {
+                // Still the load the watch was for, and still nothing committed, now that the
+                // view's events sent before this one have been taken in.
+                let stalled = self.tab_mut(tab).is_some_and(|t| t.page.uncommitted(seq));
+                if stalled {
+                    tracing::info!("browser: {} {why}: Trek's error page", for_log(&url));
+                    self.show_load_error(tab, url, cx);
+                }
             }
             Msg::Closed(id) => {
                 if self.tabs.iter().any(|t| t.id == id) {
@@ -6468,6 +6502,21 @@ mod tests {
     /// had example.net take 2.3 s on a busy runner, and Trek's error page went over the page when
     /// WebKitGTK couldn't say it was loading); one that stopped without a page, never started,
     /// or hangs is given up on.
+    /// The watch's verdict is weighed after the view's events sent before it: a page that
+    /// committed while the panel was busy is no failure, and a newer load makes it stale.
+    #[test]
+    fn a_page_that_committed_meanwhile_is_no_failure() {
+        let mut page = Page::new("https://example.net/");
+        assert!(page.uncommitted(1), "nothing yet");
+        page.loaded(false, "https://example.net/".into());
+        page.loaded(true, "https://example.net/".into());
+        assert!(!page.uncommitted(1), "it committed");
+        let seq = page.navigating();
+        assert!(page.uncommitted(seq));
+        page.navigating();
+        assert!(!page.uncommitted(seq), "a newer load was asked for");
+    }
+
     #[test]
     fn a_load_under_way_is_waited_on() {
         use std::time::Duration;
