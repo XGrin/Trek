@@ -399,7 +399,11 @@ final class AppModel {
     /// The app came back to the front.
     func foregrounded() {
         sceneActive = true
-        for link in links { link.backend.wake() }
+        for link in links {
+            // What's asked of it in the next moments waits for it to be found again (`comingBack`).
+            link.wokeAt = link.now()
+            link.backend.wake()
+        }
         activities.refresh()
         // Back on the thread that was open: whatever ended while the app was away has been seen now.
         if let top = screens.last { noteSeen(top) }
@@ -856,6 +860,26 @@ final class AppModel {
         return link.request(stripped(message, on: link), then: then)
     }
 
+    /// A notification's `trek://open?thread=…&host=…`: its thread, on the machine it names (an old
+    /// link without `host` opens on the picked machine). Tapped, it brings the app to the front
+    /// while the connection is still being found: what the thread's screen asks for waits for it
+    /// (`HostLink.comingBack`) rather than failing as not connected. False for any other link.
+    @discardableResult
+    func openNotification(_ url: URL) -> Bool {
+        guard url.scheme == "trek", url.host == "open",
+              let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+              let thread = items.first(where: { $0.name == "thread" })?.value else { return false }
+        let qid: String
+        if let host = items.first(where: { $0.name == "host" })?.value, let link = link(id: host) {
+            qid = link.qualified(thread)
+        } else {
+            qid = qualified(thread)
+        }
+        if let link = link(for: qid) { link.wokeAt = link.now() }
+        openRequest = qid
+        return true
+    }
+
     static let notConnected = "Not connected to that machine."
 
     /// Why nothing could be sent to `link`, in words that name it.
@@ -987,11 +1011,14 @@ final class AppModel {
                 } else {
                     protocolLog.info("transcript \(s.id, privacy: .public): dropped a page of \(items.count) earlier items asked for before it was rewritten")
                 }
-            case .error(_, _, let text):
+            case .error(_, let code, let text):
                 // An answer to an ask the transcript has moved on from says nothing about it now
                 // (the item it named is gone with the rewind).
                 guard asked == s.paging else { return }
                 s.loadingEarlier = false
+                // The machine couldn't be reached: the thread's banner says so, with Try now, and
+                // scrolling up asks again. A toast over it read as if the phone were never connected.
+                guard code != .notSent, code != .dropped else { return }
                 self?.show(text, error: true)
             default:
                 if asked == s.paging { s.loadingEarlier = false }
