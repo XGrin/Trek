@@ -823,20 +823,8 @@ mod native {
     pub fn can_go_forward(_: &wry::WebView) -> bool {
         true
     }
-    /// WebKitGTK's own word, as WKWebView's `isLoading` is on the Mac: `watch_load` waits on
-    /// it, so a page slow to answer isn't called failed (a constant `false` here gave every load
-    /// that took over 1.5 s to commit Trek's error page, over the page itself).
-    pub fn is_loading(wv: &wry::WebView) -> bool {
-        #[cfg(target_os = "linux")]
-        {
-            use wry::WebViewExtUnix as _;
-            webkit2gtk::WebViewExt::is_loading(&wv.webview())
-        }
-        #[cfg(not(target_os = "linux"))]
-        {
-            let _ = wv;
-            false
-        }
+    pub fn is_loading(_: &wry::WebView) -> bool {
+        false
     }
     pub fn go_back(wv: &wry::WebView) {
         let _ = wv.evaluate_script("history.back()");
@@ -3181,12 +3169,14 @@ impl BrowserPanel {
         self.sync_views(cx);
     }
 
-    /// WKWebView shows nothing when a load fails, so notice it and show Trek's error page.
-    /// (WebView2 shows an error page of its own, and says so: see `native::watch`.) WebKitGTK
-    /// says why a load failed (`webkitgtk.rs`), and is watched the same way for one that never
-    /// starts; both say whether they're loading (`native::is_loading`), which is what this waits on.
+    /// WKWebView shows nothing when a load fails, so notice it and show Trek's error page. Only
+    /// the Mac's: WebView2 shows an error page of its own and says so (`native::watch`), and
+    /// WebKitGTK says every load that failed (`webkitgtk.rs`'s load-failed, which Trek leaves
+    /// alone for one only cancelled or replaced). Watched there, a page slow to commit, or one
+    /// that committed while the panel was busy, was taken for a failure: Trek's error page went
+    /// over a page that had loaded.
     fn watch_load(&mut self, id: u64, seq: u64, url: String, cx: &mut Context<Self>) {
-        if url.starts_with("trek://") || cfg!(windows) {
+        if url.starts_with("trek://") || !cfg!(target_os = "macos") {
             return;
         }
         let tx = self.tx.clone();
@@ -6498,10 +6488,8 @@ mod tests {
     };
     use gpui_kit::ImageFormat;
 
-    /// A load still under way is waited on however long it takes to commit (Linux's live check
-    /// had example.net take 2.3 s on a busy runner, and Trek's error page went over the page when
-    /// WebKitGTK couldn't say it was loading); one that stopped without a page, never started,
-    /// or hangs is given up on.
+    /// A load still under way is waited on however long it takes to commit; one that stopped
+    /// without a page, never started, or hangs is given up on.
     /// The watch's verdict is weighed after the view's events sent before it: a page that
     /// committed while the panel was busy is no failure, and a newer load makes it stale.
     #[test]
