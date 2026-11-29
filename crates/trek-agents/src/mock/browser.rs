@@ -443,6 +443,42 @@ impl Session {
             .split_whitespace()
             .find(|w| w.contains("://") || w.starts_with("localhost"))
             .map(str::to_string);
+        // `switch=<n>`: list the tabs, then switch to the n-th listed (from 0), as an agent comes
+        // back to a tab of the user's: one suspended for being idle loads again (`browser_switch`).
+        if let Some(n) = args
+            .split_whitespace()
+            .find_map(|w| w.strip_prefix("switch="))
+            .and_then(|n| n.parse::<usize>().ok())
+        {
+            let listed = self.browser_tool("browser_tabs", "", json!({})).await?;
+            let tabs = listed.as_ref().map(text_of).unwrap_or_default();
+            let id = tabs
+                .lines()
+                .filter(|l| l.trim_start().starts_with("- tab "))
+                .nth(n)
+                .and_then(|l| {
+                    l.trim_start()
+                        .trim_start_matches("- tab ")
+                        .split([' ', ':'])
+                        .next()
+                })
+                .and_then(|id| id.parse::<u64>().ok());
+            let switched = match id {
+                Some(id) => {
+                    let r = self
+                        .browser_tool("browser_switch", "", json!({"tab": id}))
+                        .await?;
+                    match r {
+                        Ok(v) => text_of(&v),
+                        Err(e) => format!("failed: {e}"),
+                    }
+                }
+                None => format!("no tab {n} listed"),
+            };
+            return self
+                .say(&format!("Tabs:\n{tabs}\nSwitched: {switched}"))
+                .await;
+        }
         if let Some(url) = url {
             self.think("I'll open the page in Trek's browser and read it.")
                 .await?;

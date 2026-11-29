@@ -2540,6 +2540,14 @@ impl SettingsView {
                     cx,
                 ),
                 Self::row(
+                    "Suspend idle tabs",
+                    "A tab you haven't had in front for 10 minutes lets its page go to free memory, and loads it again when you go back to it, showing the page as you left it until then. When memory runs low, all but the last few do at once. Tabs playing sound, holding text you typed, downloading, waiting on you, used by an agent or set to Keep awake (right-click a tab) stay as they are.",
+                    self.switch("browser-suspend-tabs", !s.browser.suspend_tabs_off, |s, v| {
+                        s.browser.suspend_tabs_off = !v;
+                    }),
+                    cx,
+                ),
+                Self::row(
                     "Show the browser live",
                     "When the agent of the thread you're on starts using the browser, the Browser tool opens beside the chat, with each element it acts on outlined and a Stop button to take the browser back.",
                     self.switch("browser-follow", s.tools.browser_follow, |s, v| {

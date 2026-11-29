@@ -914,6 +914,10 @@ pub struct Browser {
     /// Don't keep the Browser's tabs between launches (`browser_tabs`). Off (they're kept, and
     /// come back on the next launch) unless the user turns it off; turning it off deletes them.
     pub keep_tabs_off: bool,
+    /// Don't suspend idle tabs. Off (a background tab not looked at for a while, or all but the
+    /// last few when memory runs low, lets its page go and loads it again when shown) unless the
+    /// user turns it off.
+    pub suspend_tabs_off: bool,
 }
 
 /// The built-in terminal panel.

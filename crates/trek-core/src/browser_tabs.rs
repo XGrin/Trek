@@ -68,6 +68,10 @@ pub struct KeptTab {
         deserialize_with = "b64::deserialize"
     )]
     pub history: Option<Vec<u8>>,
+    /// The user marked the tab "Keep awake" (its strip menu): its page is never suspended for
+    /// being idle or for memory pressure.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub keep_awake: bool,
 }
 
 impl Default for KeptTab {
@@ -77,6 +81,7 @@ impl Default for KeptTab {
             title: String::new(),
             zoom: 1.0,
             history: None,
+            keep_awake: false,
         }
     }
 }
@@ -323,6 +328,7 @@ mod tests {
                 KeptTab {
                     zoom: 1.25,
                     history: Some(clean_webkit_history(GET_THEN_GET).unwrap()),
+                    keep_awake: true,
                     ..tab("http://127.0.0.1:8765/b.html")
                 },
                 tab("https://example.com/"),
@@ -369,6 +375,32 @@ mod tests {
         let kept = load(&path).unwrap();
         assert_eq!(kept.tabs[0].history, None);
         assert_eq!(kept.tabs[0].zoom, 1.0);
+        // A file from before "Keep awake": its tabs may be suspended.
+        assert!(!kept.tabs[0].keep_awake);
+    }
+
+    #[test]
+    fn keep_awake_is_written_only_for_a_tab_that_has_it() {
+        let d = dir("keep-awake");
+        let path = d.join(FILE);
+        let kept = Kept {
+            tabs: vec![
+                tab("https://a.example/"),
+                KeptTab {
+                    keep_awake: true,
+                    ..tab("https://b.example/")
+                },
+            ],
+            ..Kept::default()
+        };
+        store(&path, true, &kept).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(text.matches("keep_awake").count(), 1, "{text}");
+        let back = load(&path).unwrap();
+        assert_eq!(
+            back.tabs.iter().map(|t| t.keep_awake).collect::<Vec<_>>(),
+            [false, true]
+        );
     }
 
     #[test]

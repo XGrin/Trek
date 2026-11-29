@@ -45,6 +45,7 @@ pub mod machines;
 pub use trek_mascot as mascot;
 pub use trek_math as math;
 pub mod md;
+pub mod memory_pressure;
 pub use trek_mentions as mentions;
 pub mod motion;
 pub mod note_images;
