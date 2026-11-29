@@ -199,6 +199,8 @@ fn system_prompt(
          - Read a file before editing it. Keep edits small and in the file's own style.\n\
          - Each command runs in a new shell in this folder. A failed one ends with `[exit code N]`. When something fails, work out why before trying again, and don't repeat a call that didn't work.\n\
          - Long output is cut, with the whole of it saved to a file you can read or grep.\n\
+         - Before you finish, check the result against each thing the request asks for, on the cases it names rather than one example, and fix what falls short. The result mustn't rely on files you made only to try things.\n\
+         - A change you can't undo (a database write, a deploy, a message sent) is checked first, made once, then read back.\n\
          - Keep going until the request is done or you're truly blocked, then say briefly what you did.\n",
         cwd.display()
     );
@@ -887,8 +889,6 @@ const ELIDE_KEEPS: f64 = 0.3;
 const SUMMARY_MIN_WINDOW: u64 = 32_000;
 /// How long a run of the same answer may be cut by the output limit before giving up on it.
 const MAX_CUT_OFFS: u32 = 3;
-/// How many empty answers in a row are asked for again.
-const MAX_EMPTY: u32 = 2;
 
 const SUMMARY_PROMPT: &str = "Your context is nearly full and is about to be cleared. Write the notes you'll need to carry on without it. Don't call any tools. Cover the goal and any constraints the user gave; what is done, and which files changed; what you found out that the files won't show; what you were in the middle of and the exact next steps. Be specific: paths, names, commands, error messages. At most 400 words.";
 const CUT_OFF_PROMPT: &str = "Your answer was cut off by the output limit. Continue from exactly where it stopped, without repeating anything.";
@@ -1063,7 +1063,11 @@ async fn session(
                     let mut turn_error = None;
                     let mut why = None;
                     let mut guard = LoopGuard::default();
-                    let mut empty_answers = 0u32;
+                    // Empty answers in a row: what's been tried, the lower effort the next
+                    // request goes at, and where the nudge to answer sits in `history`.
+                    let mut ladder = EmptyLadder::default();
+                    let mut lowered: Option<Effort> = None;
+                    let mut empty_nudge: Option<usize> = None;
                     let mut cut_offs = 0u32;
                     let mut nudged = false;
                     let mut overflowed = false;
@@ -1295,7 +1299,7 @@ async fn session(
                                     url,
                                     key: key.as_deref(),
                                     model: &model,
-                                    effort,
+                                    effort: lowered.unwrap_or(effort),
                                     system: &system,
                                     history: &history,
                                     tools: &tools,
@@ -1385,24 +1389,94 @@ async fn session(
                                         })
                                         .await?;
                                 }
-                                // Nothing said and nothing called: the model or its route had a
-                                // bad moment. It's asked again; to the model an empty message in
-                                // its history means nothing, and some providers refuse one.
+                                // Nothing said and nothing called: a bad moment on the route, or
+                                // reasoning that filled the output limit. It's asked again, with
+                                // more room, then less reasoning, then a nudge; to the model an
+                                // empty message in its history means nothing, and some providers
+                                // refuse one, so none is kept.
                                 if resp.text.trim().is_empty() && resp.tool_calls.is_empty() {
-                                    whole_output |= cut_off;
-                                    empty_answers += 1;
-                                    if empty_answers <= MAX_EMPTY {
-                                        continue;
-                                    }
-                                    let message = if cut_off {
-                                        "The model used its whole output limit on reasoning and wrote nothing. Try a lower effort."
-                                    } else {
-                                        "The model returned an empty answer."
+                                    let afford = |l: u64| quirks.afford.map_or(l, |a| l.min(a));
+                                    let sent = max_output.map(afford);
+                                    let raised = output_limit(
+                                        provider,
+                                        caps.as_ref(),
+                                        window,
+                                        estimate,
+                                        true,
+                                    )
+                                    .map(afford);
+                                    let can_raise = matches!((sent, raised), (Some(s), Some(r)) if r > s);
+                                    let lower = lower_effort(
+                                        lowered.unwrap_or(effort),
+                                        provider,
+                                        &model,
+                                        caps.as_ref(),
+                                        &quirks,
+                                    );
+                                    let note = match ladder.next(cut_off, can_raise, lower) {
+                                        Some(Recovery::Again) => None,
+                                        Some(Recovery::MoreRoom) => {
+                                            whole_output = true;
+                                            Some(format!(
+                                                "The model spent its {} output tokens on reasoning and wrote nothing, so it's asked again with room for {}.",
+                                                sent.unwrap_or_default(),
+                                                raised.unwrap_or_default()
+                                            ))
+                                        }
+                                        Some(Recovery::LessEffort(e)) => {
+                                            lowered = Some(e);
+                                            Some(format!(
+                                                "The model wrote nothing, so it's asked again with {} for this request.",
+                                                effort_phrase(e)
+                                            ))
+                                        }
+                                        Some(Recovery::Nudge) => {
+                                            history.push(
+                                                json!({ "role": "user", "content": EMPTY_PROMPT }),
+                                            );
+                                            empty_nudge = Some(history.len() - 1);
+                                            Some(
+                                                "The model wrote nothing again, so it's asked once more and told to answer."
+                                                    .to_string(),
+                                            )
+                                        }
+                                        None => {
+                                            // The nudge goes: the next message mustn't follow one
+                                            // that was never answered.
+                                            if let Some(at) = empty_nudge.take() {
+                                                history.remove(at);
+                                            }
+                                            let tried = match ladder.tried.as_slice() {
+                                                [] => String::new(),
+                                                [one] => format!(", even with {one}"),
+                                                [rest @ .., last] => {
+                                                    format!(", even with {} and {last}", rest.join(", "))
+                                                }
+                                            };
+                                            let message = match (cut_off, quirks.afford) {
+                                                (true, Some(a)) if sent == Some(a) => format!(
+                                                    "The model spent all the output your {} credit covers ({a} tokens) on reasoning and wrote nothing{tried}. Add credit, or pick a lower effort.",
+                                                    provider.name
+                                                ),
+                                                (true, _) => format!(
+                                                    "The model used its whole output limit on reasoning and wrote nothing{tried}. Try a lower effort or another model."
+                                                ),
+                                                (false, _) => format!(
+                                                    "The model returned an empty answer{tried}."
+                                                ),
+                                            };
+                                            turn_error.get_or_insert(message);
+                                            break;
+                                        }
                                     };
-                                    turn_error.get_or_insert_with(|| message.to_string());
-                                    break;
+                                    if let Some(note) = note {
+                                        events.send(AgentEvent::Notice(note)).await?;
+                                    }
+                                    continue;
                                 }
-                                empty_answers = 0;
+                                ladder = EmptyLadder::default();
+                                lowered = None;
+                                empty_nudge = None;
                                 if !resp.text.trim().is_empty() {
                                     trail.said = resp.text.clone();
                                 }
@@ -2428,6 +2502,135 @@ fn output_limit(
     };
     let room = window.saturating_sub(estimate).saturating_sub(LEAST);
     Some(limit.min(room.max(LEAST)))
+}
+
+/// What's done about an answer with no words and no calls in it, one rung at a time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Recovery {
+    /// Asked again as it was: the model or its route had a bad moment.
+    Again,
+    /// Asked again with all the output the model allows: the reasoning ran out of room.
+    MoreRoom,
+    /// Asked again with one step less reasoning, for this request.
+    LessEffort(Effort),
+    /// Asked again, told to answer.
+    Nudge,
+}
+
+/// The rungs an answer has tried since its last answer with something in it. A rung that can't
+/// change anything (no more room to give, no lower effort the model takes) is passed over.
+#[derive(Debug, Default)]
+struct EmptyLadder {
+    first: bool,
+    less_effort: bool,
+    nudged: bool,
+    /// Rungs that adapted the request, for the message if every one fails.
+    tried: Vec<String>,
+}
+
+impl EmptyLadder {
+    /// The next rung for an empty answer, or `None` when all have been tried. `cut_off`: it ended
+    /// at the output limit; `can_raise`: a higher limit can be asked for; `lower`: the effort one
+    /// step down that changes the request, if there is one.
+    fn next(&mut self, cut_off: bool, can_raise: bool, lower: Option<Effort>) -> Option<Recovery> {
+        if !self.first {
+            self.first = true;
+            if !cut_off {
+                return Some(Recovery::Again);
+            }
+            if can_raise {
+                self.tried.push("more room to answer".into());
+                return Some(Recovery::MoreRoom);
+            }
+        }
+        if !self.less_effort {
+            self.less_effort = true;
+            if let Some(e) = lower {
+                self.tried.push(effort_phrase(e));
+                return Some(Recovery::LessEffort(e));
+            }
+        }
+        if !self.nudged {
+            self.nudged = true;
+            self.tried.push("a nudge to answer".into());
+            return Some(Recovery::Nudge);
+        }
+        None
+    }
+}
+
+/// "low effort", or "reasoning off".
+fn effort_phrase(effort: Effort) -> String {
+    match effort {
+        Effort::Off => "reasoning off".to_string(),
+        e => format!("{} effort", e.label().to_lowercase()),
+    }
+}
+
+const EMPTY_PROMPT: &str = "Your last reply was empty: no words and no tool call. Keep your reasoning short and reply now: call the next tool you need, or say in a sentence what you found or finished.";
+
+/// What `effort` sets on the wire for this model, when it sets anything: compared to tell whether
+/// a step down changes the request at all.
+fn reasoning_sent(
+    effort: Effort,
+    provider: &DirectProvider,
+    model: &str,
+    caps: Option<&ModelCaps>,
+    quirks: &Quirks,
+) -> Option<String> {
+    if provider.local {
+        return None;
+    }
+    match provider.wire {
+        Wire::Anthropic if model.starts_with("claude-haiku-4") => Some(
+            match effort {
+                e if e < Effort::Low => "off",
+                Effort::Low => "2048",
+                Effort::Medium => "8192",
+                _ => "16000",
+            }
+            .to_string(),
+        ),
+        Wire::Anthropic => Some(
+            effort
+                .clamp_to(&[
+                    Effort::Low,
+                    Effort::Medium,
+                    Effort::High,
+                    Effort::XHigh,
+                    Effort::Max,
+                ])
+                .as_str()
+                .to_string(),
+        ),
+        _ if quirks.no_reasoning => None,
+        _ if provider.id == "openrouter" => reasoning_level(effort, caps),
+        _ => (effort != Effort::Off && caps.and_then(|c| c.reasoning) != Some(false)).then(|| {
+            effort
+                .clamp_to(&[Effort::Low, Effort::Medium, Effort::High])
+                .as_str()
+                .to_string()
+        }),
+    }
+}
+
+/// The nearest effort below `effort` that asks the model for less reasoning, if any: one that
+/// sends the same setting, or none at all (the model's own default, which may be more), isn't.
+fn lower_effort(
+    effort: Effort,
+    provider: &DirectProvider,
+    model: &str,
+    caps: Option<&ModelCaps>,
+    quirks: &Quirks,
+) -> Option<Effort> {
+    let now = reasoning_sent(effort, provider, model, caps, quirks)?;
+    Effort::ALL
+        .into_iter()
+        .rev()
+        .filter(|e| *e < effort)
+        .find(|e| {
+            reasoning_sent(*e, provider, model, caps, quirks).is_some_and(|sent| sent != now)
+        })
 }
 
 /// The results of one answer's tool calls, `(id, output, ok)`, in the shape the wire wants:
@@ -7256,6 +7459,24 @@ mod tests {
             .await
         }
 
+        /// The notes shown until the turn ends, and its error.
+        async fn notes_until_complete(&self) -> (Vec<String>, Option<String>) {
+            let mut notes = Vec::new();
+            loop {
+                let next = self
+                    .until(|e| match e {
+                        AgentEvent::Notice(t) => Some(Ok(t.clone())),
+                        AgentEvent::TurnComplete { error } => Some(Err(error.clone())),
+                        _ => None,
+                    })
+                    .await;
+                match next {
+                    Ok(note) => notes.push(note),
+                    Err(error) => return (notes, error),
+                }
+            }
+        }
+
         async fn tool_finished(&self) -> (String, bool) {
             self.until(|e| match e {
                 AgentEvent::ToolFinished { output, ok, .. } => Some((output.clone(), *ok)),
@@ -9496,7 +9717,196 @@ print(`line 2: ${text}; lines: ${stdout.trim()}; exit ${exit_code}`);
         s.prompt("two").await;
         let error = s.turn_complete().await.unwrap();
         assert!(error.contains("empty answer"), "{error}");
+        // A local model has no effort to lower: asked again, then nudged to answer.
+        assert_eq!(s.bodies.lock().unwrap().len(), 5);
+        let messages = s.body(4)["messages"].as_array().unwrap().clone();
+        assert!(user_texts(&messages).last().unwrap().ends_with(EMPTY_PROMPT));
         s.finish().await;
+    }
+
+    /// An answer that ends with reasoning only: `finish` is why it ended.
+    fn reasoning_only(finish: &str) -> (u16, String) {
+        (
+            200,
+            format!(
+                "data: {}\n\ndata: [DONE]\n\n",
+                json!({ "choices": [{ "delta": { "reasoning": "thinking it over" }, "finish_reason": finish }] })
+            ),
+        )
+    }
+
+    async fn high_effort_session(responses: Vec<(u16, String)>) -> TestSession {
+        TestSession::start_configured(
+            "openrouter",
+            HandHolding::FullAccess,
+            responses,
+            DirectOptions {
+                context_window: Some(200_000),
+                ..DirectOptions::default()
+            },
+            |c| c.effort = Effort::High,
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn reasoning_that_fills_the_limit_gets_more_room_then_less_effort() {
+        let s = high_effort_session(vec![
+            reasoning_only("length"),
+            reasoning_only("length"),
+            openai_text("done"),
+            openai_text("next"),
+        ])
+        .await;
+        s.prompt("go").await;
+        let (notes, error) = s.notes_until_complete().await;
+        assert_eq!(error, None);
+        assert_eq!(notes.len(), 2, "{notes:?}");
+        assert!(notes[0].contains("room for 64000"), "{}", notes[0]);
+        assert!(notes[1].contains("medium effort"), "{}", notes[1]);
+        assert_eq!(s.body(0)["max_tokens"], 32_000);
+        assert_eq!(s.body(0)["reasoning"]["effort"], "high");
+        assert_eq!(s.body(1)["max_tokens"], 64_000);
+        assert_eq!(s.body(1)["reasoning"]["effort"], "high");
+        assert_eq!(s.body(2)["max_tokens"], 64_000);
+        assert_eq!(s.body(2)["reasoning"]["effort"], "medium");
+        // No empty answer, and no nudge, went into the conversation.
+        let messages = s.body(2)["messages"].as_array().unwrap().clone();
+        assert_eq!(messages.len(), 2);
+        // The lower effort was for that request: the next answer is back at the user's.
+        s.prompt("again").await;
+        assert_eq!(s.turn_complete().await, None);
+        assert_eq!(s.body(3)["reasoning"]["effort"], "high");
+        assert_eq!(s.body(3)["max_tokens"], 32_000);
+        s.finish().await;
+    }
+
+    #[tokio::test]
+    async fn the_last_rung_nudges_and_only_then_the_answer_stops() {
+        let s = high_effort_session(vec![
+            reasoning_only("length"),
+            reasoning_only("length"),
+            reasoning_only("length"),
+            reasoning_only("length"),
+            openai_text("ok"),
+        ])
+        .await;
+        s.prompt("go").await;
+        let (notes, error) = s.notes_until_complete().await;
+        assert_eq!(notes.len(), 3, "{notes:?}");
+        assert!(notes[2].contains("told to answer"), "{}", notes[2]);
+        let error = error.unwrap();
+        assert!(error.contains("whole output limit"), "{error}");
+        assert!(
+            error.contains("more room to answer, medium effort and a nudge to answer"),
+            "{error}"
+        );
+        let nudged = s.body(3)["messages"].as_array().unwrap().clone();
+        assert!(user_texts(&nudged).last().unwrap().ends_with(EMPTY_PROMPT));
+        assert_eq!(s.body(3)["reasoning"]["effort"], "medium");
+        // The nudge nobody answered is gone before the next message.
+        s.prompt("try again").await;
+        assert_eq!(s.turn_complete().await, None);
+        let messages = s.body(4)["messages"].as_array().unwrap().clone();
+        let texts = user_texts(&messages);
+        assert!(texts.iter().all(|t| !t.contains(EMPTY_PROMPT)), "{texts:?}");
+        assert!(texts.last().unwrap().ends_with("try again"), "{texts:?}");
+        s.finish().await;
+    }
+
+    /// The benchmark's case: credit covering only a little output, so more room can't be had.
+    #[tokio::test]
+    async fn output_capped_by_credit_goes_straight_to_less_effort_and_says_why() {
+        let s = high_effort_session(vec![
+            (402, "{\"error\":{\"message\":\"You requested up to 32000 tokens, but can only afford 2421\"}}".into()),
+            reasoning_only("length"),
+            reasoning_only("length"),
+            reasoning_only("length"),
+        ])
+        .await;
+        s.prompt("go").await;
+        let (notes, error) = s.notes_until_complete().await;
+        assert_eq!(notes.len(), 2, "{notes:?}");
+        assert!(notes[0].contains("medium effort"), "{}", notes[0]);
+        assert_eq!(s.body(1)["max_tokens"], 2_179);
+        assert_eq!(s.body(2)["max_tokens"], 2_179);
+        assert_eq!(s.body(2)["reasoning"]["effort"], "medium");
+        let error = error.unwrap();
+        assert!(error.contains("credit covers (2179 tokens)"), "{error}");
+        assert!(error.contains("medium effort and a nudge"), "{error}");
+        s.finish().await;
+    }
+
+    #[test]
+    fn the_empty_answer_ladder_passes_over_rungs_that_change_nothing() {
+        let mut l = EmptyLadder::default();
+        assert_eq!(l.next(true, true, Some(Effort::Low)), Some(Recovery::MoreRoom));
+        assert_eq!(
+            l.next(true, false, Some(Effort::Low)),
+            Some(Recovery::LessEffort(Effort::Low))
+        );
+        assert_eq!(l.next(true, false, None), Some(Recovery::Nudge));
+        assert_eq!(l.next(true, false, None), None);
+        // No room to give and no lower effort: straight to the nudge.
+        let mut l = EmptyLadder::default();
+        assert_eq!(l.next(true, false, None), Some(Recovery::Nudge));
+        assert_eq!(l.next(true, false, None), None);
+        assert_eq!(l.tried, vec!["a nudge to answer".to_string()]);
+        // Not cut off: first just asked again.
+        let mut l = EmptyLadder::default();
+        assert_eq!(l.next(false, true, Some(Effort::Off)), Some(Recovery::Again));
+        assert_eq!(
+            l.next(false, true, Some(Effort::Off)),
+            Some(Recovery::LessEffort(Effort::Off))
+        );
+        assert_eq!(l.tried, vec!["reasoning off".to_string()]);
+    }
+
+    #[test]
+    fn a_step_down_in_effort_is_one_the_model_tells_apart() {
+        let q = Quirks::default();
+        let openrouter = direct_provider("openrouter").unwrap();
+        let offers = |efforts: &[&str]| ModelCaps {
+            reasoning: Some(true),
+            efforts: efforts.iter().map(|e| e.to_string()).collect(),
+            ..Default::default()
+        };
+        // DeepSeek V4 Flash takes xhigh, high and none: below high is only off.
+        let flash = offers(&["xhigh", "high", "none"]);
+        let down = |e, caps: &ModelCaps| lower_effort(e, openrouter, "m", Some(caps), &q);
+        assert_eq!(down(Effort::High, &flash), Some(Effort::Off));
+        assert_eq!(down(Effort::Off, &flash), None);
+        let cant_stop = offers(&["low", "high"]);
+        assert_eq!(down(Effort::High, &cant_stop), Some(Effort::Low));
+        assert_eq!(down(Effort::Low, &cant_stop), None);
+        assert_eq!(
+            lower_effort(Effort::High, openrouter, "m", None, &q),
+            Some(Effort::Medium)
+        );
+        assert_eq!(lower_effort(Effort::Low, openrouter, "m", None, &q), None);
+        let refused = Quirks {
+            no_reasoning: true,
+            ..Quirks::default()
+        };
+        assert_eq!(
+            lower_effort(Effort::High, openrouter, "m", None, &refused),
+            None
+        );
+        let ollama = direct_provider("ollama").unwrap();
+        assert_eq!(lower_effort(Effort::High, ollama, "m", None, &q), None);
+        let anthropic = direct_provider("anthropic").unwrap();
+        assert_eq!(
+            lower_effort(Effort::Max, anthropic, "claude-opus-4-6", None, &q),
+            Some(Effort::XHigh)
+        );
+        assert_eq!(
+            lower_effort(Effort::Low, anthropic, "claude-opus-4-6", None, &q),
+            None
+        );
+        assert_eq!(
+            lower_effort(Effort::Low, anthropic, "claude-haiku-4-5", None, &q),
+            Some(Effort::Minimal)
+        );
     }
 
     #[tokio::test]
